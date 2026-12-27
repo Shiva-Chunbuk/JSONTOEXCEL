@@ -47,9 +47,3 @@ node --test
 ```
 
 Running `node 234.js` without arguments reads `sample.json` and replaces `output.xlsx`, as in the original example. The CLI uses the first suggested table. Use the browser to select a different one.
-
-## Hosting
-
-This is a static site. To publish a copy with GitHub Pages, select the root of the branch containing `index.html` as the publishing source. There is no build step.
-
-Inter is bundled under the [SIL Open Font License](assets/Inter-LICENSE.txt).
