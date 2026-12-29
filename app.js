@@ -54,6 +54,11 @@
     }
     if (name === 'paste') editor.focus();
     if (github) repo.focus();
+    if (location.protocol !== 'file:' && github !== (location.hash === '#github')) {
+      const url = new URL(location.href);
+      url.hash = github ? 'github' : '';
+      history.replaceState(null, '', url);
+    }
   }
 
   function message(id, text = '') {
@@ -405,6 +410,12 @@
       updateDownload();
     }
   };
+  function followLink() {
+    if (location.hash === '#github') mode('github');
+    else if (github) mode('upload');
+  }
+
   resetPreview();
-  if (location.hash === '#github') mode('github');
+  window.addEventListener('hashchange', followLink);
+  followLink();
 })();
