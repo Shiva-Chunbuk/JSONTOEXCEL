@@ -25,7 +25,8 @@
   }
   </script>
   <link rel="icon" href="assets/brand.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="style.css?v=4">
+  <link rel="stylesheet" href="style.css?v=5">
+  <script src="site.js?v=1" defer></script>
   <script src="vendor/papaparse.min.js" defer></script>
   <script src="vendor/read-excel-file.min.js" defer></script>
   <script src="imports.js?v=4" defer></script>
@@ -37,7 +38,7 @@
   <script src="pandas.js?v=4" defer></script>
   <script src="edit.js?v=4" defer></script>
   <script src="pairs.js?v=4" defer></script>
-  <script src="app.js?v=4" defer></script>
+  <script src="app.js?v=5" defer></script>
 </head>
 <body>
   <svg xmlns="http://www.w3.org/2000/svg" class="symbols" aria-hidden="true">
@@ -210,6 +211,13 @@
           <button class="link" id="pythonBtn"><svg><use href="#code"/></svg>Python</button>
         </div>
         <button id="downloadBtn" class="primary download" disabled><svg><use href="#download"/></svg><span>Download Excel</span></button>
+        <div id="starPrompt" hidden>
+          <span role="status"><svg aria-hidden="true"><use href="#check"/></svg><span id="readyFile"></span></span>
+          <a href="https://github.com/Shiva-Chunbuk/JSONTOEXCEL" target="_blank" rel="noopener noreferrer">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2 3 6.4 7 1-5 5 .99 7L12 18l-6 3.4 1-7-5-5 7-1Z"/></svg>Star on GitHub
+          </a>
+          <button id="dismissStar" aria-label="Dismiss download message"><svg><use href="#close"/></svg></button>
+        </div>
         <p id="exportProblem" role="alert" hidden></p>
       </section>
     </div>
@@ -218,6 +226,12 @@
       <span><svg><use href="#infinity"/></svg>Unlimited conversions</span>
       <span><svg><use href="#user"/></svg>No sign-up</span>
     </footer>
+    <nav class="guide-links" aria-label="Conversion guides">
+      <strong>Guides</strong>
+      <a href="jsonl-to-excel/">JSONL to Excel</a>
+      <a href="compare-json/">Compare JSON</a>
+      <a href="github-issues-to-excel/">GitHub issues to Excel</a>
+    </nav>
   </main>
   <dialog id="options" aria-labelledby="optionsTitle">
     <form id="optionsForm">

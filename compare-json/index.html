@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Compare JSON Files by ID and Export Changes to Excel</title>
+  <meta name="description" content="Compare two JSON files by a unique key and see added, removed and modified records. Export before and after values to Excel. Supports CSV, JSONL and XLSX too.">
+  <link rel="canonical" href="https://shiva-chunbuk.github.io/JSONTOEXCEL/compare-json/">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://shiva-chunbuk.github.io/JSONTOEXCEL/compare-json/">
+  <meta property="og:title" content="Compare JSON Files by ID and Export Changes to Excel">
+  <meta property="og:description" content="Compare two JSON files by a unique key and see added, removed and modified records. Export before and after values to Excel. Supports CSV, JSONL and XLSX too.">
+  <meta property="og:image" content="https://shiva-chunbuk.github.io/JSONTOEXCEL/docs/compare.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="../assets/brand.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../style.css?v=5">
+  <link rel="stylesheet" href="../guides.css?v=1">
+  <script src="../site.js?v=1" defer></script>
+</head>
+<body>
+  <svg xmlns="http://www.w3.org/2000/svg" class="symbols" aria-hidden="true">
+    <symbol id="moon" viewBox="0 0 24 24"><path d="M20.6 14.4A9.1 9.1 0 0 1 9.6 3.3a9 9 0 1 0 11 11.1Z"/></symbol>
+    <symbol id="sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></symbol>
+    <symbol id="sheet" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M3 10h18m-18 5h18M10 10v10"/></symbol>
+    <symbol id="arrow" viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></symbol>
+  </svg>
+  <header>
+    <nav class="wrap" aria-label="Main">
+      <a class="brand" href="../"><img src="../assets/brand.svg" width="40" height="40" alt="">JSON<span>to</span>Excel</a>
+      <div class="links">
+        <a href="../">All tools</a>
+        <button id="theme" aria-label="Switch to dark mode"><svg><use href="#moon"/></svg></button>
+      </div>
+    </nav>
+  </header>
+  <main class="wrap">
+    <section class="lead">
+      <div>
+        <h1>Compare <span>JSON files</span></h1>
+        <p>Match records by ID and see what changed, even when the rows moved. Export added, removed and modified records to Excel.</p>
+        <div class="actions">
+          <a data-open-tool class="primary" href="../#compare">Compare files<svg aria-hidden="true"><use href="#arrow"/></svg></a>
+          <a class="link" href="../#compare-demo">Try a comparison</a>
+        </div>
+      </div>
+      <figure>
+        <figcaption><svg aria-hidden="true"><use href="#sheet"/></svg>changes.xlsx<small>Example</small></figcaption>
+        <div class="sheet">
+          <table aria-label="Example output columns">
+            <thead><tr><th scope="col">#</th><th scope="col">Status</th><th scope="col">id</th><th scope="col">Before plan</th><th scope="col">After plan</th></tr></thead>
+            <tbody>
+            <tr><th scope="row">1</th><td><span class="status modified">Modified</span></td><td>101</td><td>Free</td><td>Pro</td></tr>
+            <tr><th scope="row">2</th><td><span class="status removed">Removed</span></td><td>102</td><td>Pro</td><td></td></tr>
+            <tr><th scope="row">3</th><td><span class="status added">Added</span></td><td>104</td><td></td><td>Free</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p>3 changes · 1 unchanged record</p>
+      </figure>
+    </section>
+    <section class="steps">
+      <h2>How to compare two files</h2>
+      <ol>
+        <li><h3>Choose two versions</h3><p>Select the original file under <strong>Before</strong> and the new version under <strong>After</strong>. You can mix JSON, JSONL, CSV and XLSX.</p></li>
+        <li><h3>Pick a unique key</h3><p>Choose a column on each side, such as <code>id</code> and <code>user_id</code>. Every key must be present and unique within its file.</p></li>
+        <li><h3>Review the changes</h3><p>Check <strong>Changed fields</strong> and the before and after columns. The download includes changed records and leaves out unchanged ones.</p></li>
+      </ol>
+    </section>
+    <div class="details">
+      <section>
+        <h2>What counts as a change?</h2>
+        <p>In the sample, customer 101 moves from Free to Pro. The ID stays the same, so the report shows one modified record.</p>
+        <pre><code>Before   {"id":101,"plan":"Free"}
+After    {"id":101,"plan":"Pro"}</code></pre>
+      </section>
+      <section>
+        <h2>Why did two IDs fail to match?</h2>
+        <p>The number <code>1</code> matches the text <code>"1"</code>, but <code>"001"</code> is a separate ID. If the same key appears in several orders, use Merge to keep every match.</p>
+        <a class="link" href="../#merge">Merge files by a shared key<svg aria-hidden="true"><use href="#arrow"/></svg></a>
+      </section>
+    </div>
+    <nav class="guide-links" aria-label="More tools">
+      <strong>More tools</strong>
+      <a href="../">JSON to Excel</a>
+      <a href="../jsonl-to-excel/">JSONL to Excel</a>
+      <a href="../github-issues-to-excel/">GitHub issues to Excel</a>
+    </nav>
+  </main>
+</body>
+</html>

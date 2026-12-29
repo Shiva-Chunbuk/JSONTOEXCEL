@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>JSONL to Excel Converter for JSON Lines and NDJSON</title>
+  <meta name="description" content="Convert JSONL or NDJSON to an Excel workbook in your browser. Expand nested lists, choose columns and keep long IDs intact. No file upload to a server.">
+  <link rel="canonical" href="https://shiva-chunbuk.github.io/JSONTOEXCEL/jsonl-to-excel/">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://shiva-chunbuk.github.io/JSONTOEXCEL/jsonl-to-excel/">
+  <meta property="og:title" content="JSONL to Excel Converter for JSON Lines and NDJSON">
+  <meta property="og:description" content="Convert JSONL or NDJSON to an Excel workbook in your browser. Expand nested lists, choose columns and keep long IDs intact. No file upload to a server.">
+  <meta property="og:image" content="https://shiva-chunbuk.github.io/JSONTOEXCEL/docs/nested.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="../assets/brand.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../style.css?v=5">
+  <link rel="stylesheet" href="../guides.css?v=1">
+  <script src="../site.js?v=1" defer></script>
+</head>
+<body>
+  <svg xmlns="http://www.w3.org/2000/svg" class="symbols" aria-hidden="true">
+    <symbol id="moon" viewBox="0 0 24 24"><path d="M20.6 14.4A9.1 9.1 0 0 1 9.6 3.3a9 9 0 1 0 11 11.1Z"/></symbol>
+    <symbol id="sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></symbol>
+    <symbol id="sheet" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M3 10h18m-18 5h18M10 10v10"/></symbol>
+    <symbol id="arrow" viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></symbol>
+  </svg>
+  <header>
+    <nav class="wrap" aria-label="Main">
+      <a class="brand" href="../"><img src="../assets/brand.svg" width="40" height="40" alt="">JSON<span>to</span>Excel</a>
+      <div class="links">
+        <a href="../">All tools</a>
+        <button id="theme" aria-label="Switch to dark mode"><svg><use href="#moon"/></svg></button>
+      </div>
+    </nav>
+  </header>
+  <main class="wrap">
+    <section class="lead">
+      <div>
+        <h1>JSONL to <span>Excel</span></h1>
+        <p>Turn newline-delimited JSON into an Excel spreadsheet. Each record becomes a row, with nested fields in their own columns.</p>
+        <div class="actions">
+          <a data-open-tool class="primary" href="../#jsonl">Open converter<svg aria-hidden="true"><use href="#arrow"/></svg></a>
+          <a class="link" href="../#jsonl-demo">Try sample data</a>
+        </div>
+      </div>
+      <figure>
+        <figcaption><svg aria-hidden="true"><use href="#sheet"/></svg>orders.xlsx<small>Example</small></figcaption>
+        <div class="sheet">
+          <table aria-label="Example output columns">
+            <thead><tr><th scope="col">#</th><th scope="col">id</th><th scope="col">city</th><th scope="col">total</th></tr></thead>
+            <tbody>
+            <tr><th scope="row">1</th><td>101</td><td>Mumbai</td><td>1290</td></tr>
+            <tr><th scope="row">2</th><td>102</td><td>London</td><td>850</td></tr>
+            <tr><th scope="row">3</th><td>103</td><td>Tokyo</td><td>2340</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p>3 JSON lines · 3 spreadsheet rows</p>
+      </figure>
+    </section>
+    <section class="steps">
+      <h2>How to convert a JSONL file</h2>
+      <ol>
+        <li><h3>Add your records</h3><p>Drop a <code>.jsonl</code> or <code>.ndjson</code> file, or paste one complete JSON value per line. Blank lines are skipped.</p></li>
+        <li><h3>Check the preview</h3><p>Use <strong>Columns</strong> to rename fields. For a list of order items, choose <strong>Separate rows</strong> to repeat the parent ID.</p></li>
+        <li><h3>Download Excel</h3><p>Save the full workbook as <code>.xlsx</code>. The preview shows up to 100 rows and 50 columns. Your file stays on your device.</p></li>
+      </ol>
+    </section>
+    <div class="details">
+      <section>
+        <h2>What does JSONL look like?</h2>
+        <p>Each line stands on its own. Leave out the commas between records and the square brackets around the file.</p>
+        <pre><code>{"id":101,"city":"Mumbai","total":1290}
+{"id":102,"city":"London","total":850}
+{"id":103,"city":"Tokyo","total":2340}</code></pre>
+      </section>
+      <section>
+        <h2>Processing a large file?</h2>
+        <p>JSON Lines files are read in chunks. The resulting table must fit in memory. If the sheet exceeds 1,048,575 data rows, split the file first.</p>
+        <a class="link" href="https://www.npmjs.com/package/json-to-excel-kit">Run the converter from your terminal<svg aria-hidden="true"><use href="#arrow"/></svg></a>
+      </section>
+    </div>
+    <nav class="guide-links" aria-label="More tools">
+      <strong>More tools</strong>
+      <a href="../">JSON to Excel</a>
+      <a href="../compare-json/">Compare JSON</a>
+      <a href="../github-issues-to-excel/">GitHub issues to Excel</a>
+    </nav>
+  </main>
+</body>
+</html>

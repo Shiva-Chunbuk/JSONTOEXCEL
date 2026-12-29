@@ -15,6 +15,7 @@
   const defaults = {separator: '.', arrays: 'json', sheetName: 'Data', outName: ''};
   const tools = {
     json: ['Convert JSON', $('intro').textContent],
+    jsonl: ['Convert JSONL', 'Drop a JSONL or NDJSON file, or paste one JSON record per line.'],
     compare: ['Compare', 'Find added, removed and modified rows by matching a unique key.'],
     merge: ['Merge', 'Match rows from two files using a common ID, then download Excel.'],
     excel: ['Convert Excel', 'Choose a worksheet and turn its rows into JSON objects.'],
@@ -23,8 +24,13 @@
     pulls: ['Pull requests', 'Export public GitHub pull requests with branches, authors and merge dates.']
   };
   const drafts = {};
-  let tool, draft, options, github, toJson, pair, controller, issueRepo, rawTable, table;
+  let view, tool, draft, options, github, toJson, pair, controller, issueRepo, rawTable, table;
   let pending, toastTimer, version = 0, busy = false;
+  const starPrompt = $('starPrompt');
+  $('dismissStar').onclick = () => {
+    starPrompt.remove();
+    $('downloadBtn').focus();
+  };
   const editor = $('json');
   const drop = $('drop');
   const picker = $('fileInput');
@@ -52,19 +58,20 @@
   }
 
   function choose(next, demo = false) {
-    if (next === tool) return;
-    tool = next;
+    if (next === view) return;
+    view = next;
+    tool = view === 'jsonl' ? 'json' : view;
     pair = tool === 'compare' || tool === 'merge';
     github = tool === 'github' || tool === 'pulls';
     toJson = tool === 'excel' || tool === 'csv';
     draft = drafts[tool] ??= {options: {...defaults, sheetName: github ? (tool === 'pulls' ? 'Pull requests' : 'Issues') : 'Data'}};
     options = draft.options;
-    const format = tool === 'csv' ? 'CSV' : 'JSON';
+    const format = view.toUpperCase();
     const target = toJson ? 'JSON' : 'Excel';
     for (const button of document.querySelectorAll('[data-tool]')) {
       button.setAttribute('aria-pressed', button.dataset.tool === (github ? 'github' : tool));
     }
-    [$('sourceTitle').textContent, $('intro').textContent] = tools[tool];
+    [$('sourceTitle').textContent, $('intro').textContent] = tools[view];
     $('to').hidden = pair;
     $('targetTitle').textContent = pair ? 'files' : target;
     $('pair').hidden = !pair;
@@ -91,7 +98,7 @@
     editor.value = draft.text || '';
     picker.multiple = tool === 'json';
     picker.accept = tool === 'excel' ? '.xlsx' : tool === 'csv' ? '.csv,text/csv' : '.json,.jsonl,.ndjson,application/json';
-    $('dropTitle').textContent = toJson ? 'Drop your ' + (tool === 'excel' ? 'Excel' : 'CSV') + ' file' : 'Drop one or more JSON files';
+    $('dropTitle').textContent = toJson ? 'Drop your ' + (tool === 'excel' ? 'Excel' : 'CSV') + ' file' : 'Drop one or more ' + format + ' files';
     $('dropHint').textContent = tool === 'excel' ? 'Use an .xlsx file with column headers' :
       tool === 'csv' ? 'Comma, semicolon, tab or pipe delimited' : 'JSON, JSONL or NDJSON · Files stay on this device';
     $('sourceRow').querySelector('label').textContent = tool === 'excel' ? 'Worksheet' : 'Rows from';
@@ -102,7 +109,7 @@
     else if (draft.text) parseInput();
     if (location.protocol !== 'file:' && !demo) {
       const url = new URL(location.href);
-      url.hash = tool === 'json' ? '' : tool;
+      url.hash = next === 'json' ? '' : next;
       history.replaceState(null, '', url);
     }
   }
@@ -226,6 +233,7 @@
   }
 
   function refresh() {
+    starPrompt.hidden = true;
     message('exportProblem');
     message('problem');
     const source = draft.sources?.[draft.selected];
@@ -299,6 +307,7 @@
   }
 
   function resetPreview() {
+    starPrompt.hidden = true;
     clearTimeout(pending);
     controller?.abort();
     controller = null;
@@ -393,7 +402,11 @@
       if (request === version) loadFiles([new File([bytes], 'orders.xlsx')]);
     } else {
       method(true);
-      changeText(tool === 'csv' ? 'id,name,city\n001,"Sharma, Riya",Delhi\n002,Kenji,Tokyo\n003,Maya,London' : JSON.stringify(sample, null, 2));
+      if (view === 'jsonl') {
+        changeText(sample.slice(0, 3).map(({id, customer, total}) => JSON.stringify({id, city: customer.city, total})).join('\n'));
+      } else {
+        changeText(tool === 'csv' ? 'id,name,city\n001,"Sharma, Riya",Delhi\n002,Kenji,Tokyo\n003,Maya,London' : JSON.stringify(sample, null, 2));
+      }
       editor.focus();
       editor.setSelectionRange(0, 0);
       editor.scrollTop = 0;
@@ -401,6 +414,7 @@
   };
   $('nestedSample').onclick = event => {
     event.stopPropagation();
+    if (view === 'jsonl') choose('json');
     const data = {
       orders: [
         {id: 101, customer: 'Aarav', items: [{name: 'Notebook', qty: 2}, {name: 'Pen', qty: 3}]},
@@ -481,7 +495,7 @@
     }
     if (!['json', 'jsonl', 'ndjson', 'csv', 'xlsx'].includes(type)) return notice('Choose JSON, JSONL, CSV or XLSX.');
     if (files.length > 1 && files.some(f => !/\.(json|jsonl|ndjson)$/i.test(f.name))) return notice('For a batch, choose only JSON files.');
-    choose(type === 'xlsx' ? 'excel' : type === 'csv' ? 'csv' : 'json');
+    choose(({xlsx: 'excel', ndjson: 'jsonl'})[type] || type);
     method(false);
     changeText('');
     const request = version;
@@ -621,12 +635,6 @@
   document.querySelectorAll('.dismiss').forEach(button => {
     button.onclick = () => button.closest('dialog').close();
   });
-  $('theme').onclick = () => {
-    const dark = document.documentElement.dataset.theme !== 'dark';
-    document.documentElement.dataset.theme = dark ? 'dark' : 'light';
-    $('theme').setAttribute('aria-label', 'Switch to ' + (dark ? 'light' : 'dark') + ' mode');
-    $('theme').querySelector('use').setAttribute('href', dark ? '#sun' : '#moon');
-  };
 
   $('copyBtn').onclick = async () => {
     try {
@@ -645,7 +653,9 @@
     link.click();
     link.remove();
     setTimeout(() => URL.revokeObjectURL(link.href), 30000);
-    notice('Download ready · ' + name);
+    if (!starPrompt.isConnected) return notice('Download ready · ' + name);
+    $('readyFile').textContent = 'Ready · ' + name;
+    starPrompt.hidden = false;
   }
 
   $('downloadBtn').onclick = async () => {
@@ -663,7 +673,10 @@
       const type = toJson ? 'application/json' : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
       save(data, (options.outName || defaultName()) + extension(), type);
     } catch (error) {
-      if (snapshot === table) message('exportProblem', error.message || 'Could not create the download.');
+      if (snapshot === table) {
+        starPrompt.hidden = true;
+        message('exportProblem', error.message || 'Could not create the download.');
+      }
     } finally {
       busy = false;
       updateDownload();
@@ -672,10 +685,10 @@
 
   function followLink() {
     const name = location.hash.slice(1);
-    const demos = {demo: 'json', 'compare-demo': 'compare', 'merge-demo': 'merge'};
+    const demos = {demo: 'json', 'jsonl-demo': 'jsonl', 'compare-demo': 'compare', 'merge-demo': 'merge'};
     if (Object.hasOwn(demos, name)) {
       choose(demos[name], true);
-      if (!$('sampleBtn').hidden) $(pair ? 'sampleBtn' : 'nestedSample').click();
+      if (!$('sampleBtn').hidden) $(name === 'demo' ? 'nestedSample' : 'sampleBtn').click();
     } else choose(Object.hasOwn(tools, name) ? name : 'json');
   }
   window.addEventListener('hashchange', followLink);
