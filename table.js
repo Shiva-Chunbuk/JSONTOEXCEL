@@ -94,7 +94,35 @@
     return {columns, rows};
   }
 
-  const api = {parse, sources, convert};
+  function batchData(text) {
+    const data = parse(text);
+    if (data && !Array.isArray(data) && typeof data === 'object') {
+      const fields = Object.values(data);
+      if (fields.length === 1 && Array.isArray(fields[0])) return fields[0];
+    }
+    return data;
+  }
+
+  function combine(files, options) {
+    const names = [], records = [];
+    for (const {name, data} of files) {
+      const items = Array.isArray(data) ? data : [data];
+      if (!items.length) throw new Error(name + ' has no rows.');
+      for (const item of items) {
+        names.push(name);
+        records.push(item);
+      }
+    }
+    const table = convert(records, options);
+    if (table.columns.length >= 16384) throw new Error('No room for the source file column.');
+    let title = 'Source file', suffix = 2;
+    while (table.columns.includes(title)) title = 'Source file (' + suffix++ + ')';
+    table.columns.unshift(title);
+    table.rows.forEach((row, i) => row.unshift(names[i]));
+    return table;
+  }
+
+  const api = {parse, sources, convert, batchData, combine};
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else globalThis.JsonTable = api;
 })();

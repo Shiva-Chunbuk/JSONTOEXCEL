@@ -28,8 +28,11 @@
     <path d="M33 35C24 35 24 41 24 48S21 57 15 57C21 57 24 60 24 67S24 80 33 80M53 35C62 35 62 41 62 48S65 57 71 57C65 57 62 60 62 67S62 80 53 80" stroke="white" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round" filter="url(#lift)"/>
     <circle cx="43" cy="58" r="3.8" fill="#fff"/>
   </g>
-  <path d="M160 94C185 80 207 77 237 88" stroke="url(#flow)" stroke-width="3.3" stroke-linecap="round" stroke-dasharray="3 8"/>
-  <path d="M230 78L242 90 226 94" stroke="#5c80fa" stroke-width="3.8" stroke-linecap="round" stroke-linejoin="round"/>
+  <style>#reverse:target { transform:translateX(408px) scaleX(-1) }</style>
+  <g id="reverse">
+    <path d="M160 94C185 80 207 77 237 88" stroke="url(#flow)" stroke-width="3.3" stroke-linecap="round" stroke-dasharray="3 8"/>
+    <path d="M230 78L242 90 226 94" stroke="#5c80fa" stroke-width="3.8" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
   <g transform="translate(265 34) rotate(10 43 54)" filter="url(#shadow)">
     <rect width="82" height="102" y="6" x="-4" rx="12" transform="rotate(-6 37 57)" fill="#a1e5ce"/>
     <rect width="84" height="108" y="3" rx="12" fill="#13996f"/>

@@ -6,7 +6,7 @@
   const office = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
   const pkg = 'http://schemas.openxmlformats.org/package/2006';
   const mime = 'application/vnd.openxmlformats-officedocument.spreadsheetml';
-  const issueUrl = /^https:\/\/github\.com\/[a-zA-Z0-9]+(?:-[a-zA-Z0-9]+)*\/(?!\.{1,2}\/)[\w.-]+\/issues\/[1-9]\d*$/;
+  const githubUrl = /^https:\/\/github\.com\/[a-zA-Z0-9]+(?:-[a-zA-Z0-9]+)*\/(?!\.{1,2}\/)[\w.-]+\/(?:issues|pull)\/[1-9]\d*$/;
   const contentTypes = `<Types xmlns="${pkg}/content-types">
     <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
     <Default Extension="xml" ContentType="application/xml"/>
@@ -217,7 +217,7 @@
       const letter = columnName(urlColumn + 1);
       rows.forEach((row, i) => {
         const value = row?.[urlColumn];
-        if (typeof value === 'string' && issueUrl.test(value)) links.set(letter + (i + 2), value);
+        if (typeof value === 'string' && githubUrl.test(value)) links.set(letter + (i + 2), value);
       });
     }
     const files = {

@@ -3,14 +3,36 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Convert JSON or public GitHub issues to Excel. Preview your table and download an XLSX file in your browser, without signing in.">
-  <title>JSON to Excel Converter — Free, private XLSX downloads</title>
+  <title>JSON to Excel Converter | Excel and CSV to JSON</title>
+  <meta name="description" content="Convert JSON files to one Excel workbook, turn XLSX or CSV into JSON, or export GitHub issues and pull requests to Excel. Free, in your browser, no sign-up.">
+  <link rel="canonical" href="https://shiva-chunbuk.github.io/JSONTOEXCEL/">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://shiva-chunbuk.github.io/JSONTOEXCEL/">
+  <meta property="og:title" content="JSON to Excel | Free browser converter">
+  <meta property="og:description" content="Combine JSON files, convert Excel and CSV to JSON, or export public GitHub issues and pull requests.">
+  <meta property="og:image" content="https://shiva-chunbuk.github.io/JSONTOEXCEL/docs/preview.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "WebApplication",
+    "name": "JSON to Excel",
+    "url": "https://shiva-chunbuk.github.io/JSONTOEXCEL/",
+    "applicationCategory": "UtilitiesApplication",
+    "operatingSystem": "Any",
+    "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"},
+    "featureList": ["Batch JSON to Excel", "Excel to JSON", "CSV to JSON", "GitHub issues and pull requests to Excel"]
+  }
+  </script>
   <link rel="icon" href="assets/brand.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="style.css?v=2">
-  <script src="table.js?v=2" defer></script>
-  <script src="workbook.js?v=2" defer></script>
-  <script src="github.js?v=2" defer></script>
-  <script src="app.js?v=2" defer></script>
+  <link rel="stylesheet" href="style.css?v=3">
+  <script src="vendor/papaparse.min.js" defer></script>
+  <script src="vendor/read-excel-file.min.js" defer></script>
+  <script src="imports.js?v=3" defer></script>
+  <script src="table.js?v=3" defer></script>
+  <script src="workbook.js?v=3" defer></script>
+  <script src="github.js?v=3" defer></script>
+  <script src="app.js?v=3" defer></script>
 </head>
 <body>
   <svg xmlns="http://www.w3.org/2000/svg" class="symbols" aria-hidden="true">
@@ -32,6 +54,8 @@
     <symbol id="check" viewBox="0 0 24 24"><path d="m4 12 5 5L20 6"/></symbol>
     <symbol id="file" viewBox="0 0 24 24"><path d="M6 2h8l5 5v13a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2Zm8 0v6h5"/><path d="m9 12-2 2 2 2m5-4 2 2-2 2"/></symbol>
     <symbol id="arrow" viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></symbol>
+    <symbol id="copy" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M15 5V4a1 1 0 0 0-1-1H5a2 2 0 0 0-2 2v9a1 1 0 0 0 1 1h1"/></symbol>
+    <symbol id="pull" viewBox="0 0 24 24"><circle cx="6" cy="5" r="2.5"/><circle cx="6" cy="19" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="M6 8v8m12 0V9a4 4 0 0 0-4-4h-3m3-3-3 3 3 3"/></symbol>
   </svg>
   <header>
     <nav class="wrap" aria-label="Main">
@@ -48,25 +72,32 @@
   <main class="wrap">
     <section class="hero">
       <div>
-        <h1><span id="sourceTitle">Convert JSON</span> to <span>Excel</span></h1>
-        <p id="intro">Upload JSON, paste a response or import public GitHub issues.</p>
+        <h1><span id="sourceTitle">Convert JSON</span> to <span id="targetTitle">Excel</span></h1>
+        <p id="intro">Paste JSON or combine multiple files into one Excel workbook.</p>
       </div>
-      <img src="assets/convert.svg" alt="" width="408" height="180">
+      <img src="assets/convert.svg?v=3" alt="" width="408" height="180">
     </section>
+    <div class="converters" role="group" aria-label="Conversion">
+      <button data-tool="json" aria-pressed="true"><svg><use href="#braces"/></svg>JSON to Excel</button>
+      <button data-tool="excel" aria-pressed="false"><svg><use href="#sheet"/></svg>Excel to JSON</button>
+      <button data-tool="csv" aria-pressed="false"><svg><use href="#file"/></svg>CSV to JSON</button>
+      <button data-tool="github" aria-pressed="false"><svg viewBox="0 0 24 24"><use href="#githubMark"/></svg>GitHub to Excel</button>
+    </div>
     <div class="workspace">
       <section class="panel" id="inputPanel" aria-labelledby="inputTitle">
         <div class="panel-head">
-          <h2 id="inputTitle"><span class="badge"><svg><use href="#braces"/></svg></span>Data source</h2>
+          <h2 id="inputTitle"><span class="badge"><svg viewBox="0 0 24 24"><use href="#braces"/></svg></span>Data source</h2>
           <button class="link" id="sampleBtn"><svg><use href="#sample"/></svg><span>Try sample</span></button>
           <button class="link muted" id="clearBtn" hidden><svg><use href="#close"/></svg>Clear</button>
         </div>
         <div class="modes" role="group" aria-label="Input method">
-          <button id="uploadTab" aria-pressed="true"><svg><use href="#upload"/></svg>Upload file</button>
-          <button id="pasteTab" aria-pressed="false"><svg><use href="#code"/></svg>Paste JSON</button>
-          <button id="githubTab" aria-pressed="false"><svg viewBox="0 0 24 24"><use href="#githubMark"/></svg>GitHub issues</button>
+          <button id="uploadTab" aria-pressed="true"><svg><use href="#upload"/></svg><span>Upload files</span></button>
+          <button id="pasteTab" aria-pressed="false"><svg><use href="#code"/></svg><span>Paste JSON</span></button>
+          <button id="githubTab" aria-pressed="false" hidden><svg viewBox="0 0 24 24"><use href="#githubMark"/></svg>Issues</button>
+          <button id="pullsTab" aria-pressed="false" hidden><svg><use href="#pull"/></svg>Pull requests</button>
         </div>
         <div class="entry">
-          <input type="file" id="fileInput" accept=".json,application/json" hidden>
+          <input type="file" id="fileInput" accept=".json,application/json" multiple hidden>
           <div class="drop" id="drop">
             <div id="noFile">
               <svg class="cloud" width="112" height="82" viewBox="0 0 112 82" fill="none" aria-hidden="true">
@@ -75,14 +106,15 @@
                 <path fill="url(#sky)" d="M39 65a17 17 0 1 1-2-33 22 22 0 0 1 43 4A15 15 0 0 1 77 65Z"/>
                 <path d="M56 58V35M46 45l10-10 10 10" stroke="white" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
               </svg>
-              <h3>Drag &amp; drop your JSON file</h3>
-              <p>or select a file from your device</p>
+              <h3 id="dropTitle">Drop one or more JSON files</h3>
+              <p id="dropHint">Each file adds rows to the same sheet</p>
             </div>
             <div id="fileDetails" hidden>
               <svg class="file-icon"><use href="#file"/></svg>
               <h3 id="fileName"></h3><p id="fileSize"></p>
             </div>
             <button id="browse" class="primary"><svg><use href="#folder"/></svg><span>Browse files</span></button>
+            <button id="batchSample" class="link">Try two sample files</button>
           </div>
           <div class="editor" id="editor" hidden>
             <textarea aria-label="JSON text" id="json" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Paste your JSON here…"></textarea>
@@ -95,14 +127,14 @@
               <input id="repo" placeholder="owner/repo or GitHub URL" autocapitalize="none" spellcheck="false" autocomplete="off" required>
             </div>
             <div class="filters">
-              <label>Issue state
+              <label>State
                 <select id="issueState">
                   <option value="open">Open</option>
                   <option value="closed">Closed</option>
                   <option value="all">All states</option>
                 </select>
               </label>
-              <label>Issues to load
+              <label>Results
                 <select id="issueLimit">
                   <option value="25">Latest 25</option>
                   <option value="50" selected>Latest 50</option>
@@ -121,7 +153,8 @@
       </section>
       <section class="panel" id="outputPanel" aria-labelledby="outputTitle">
         <div class="panel-head">
-          <h2 id="outputTitle"><span class="badge green"><svg><use href="#sheet"/></svg></span>Excel preview</h2>
+          <h2 id="outputTitle"><span class="badge green"><svg><use href="#sheet"/></svg></span><span id="previewName">Excel preview</span></h2>
+          <button id="copyBtn" class="link" hidden><svg><use href="#copy"/></svg>Copy</button>
           <button id="settingsBtn" class="link muted"><svg><use href="#settings"/></svg>Options</button>
         </div>
         <div class="preview" id="preview">
@@ -135,6 +168,7 @@
           </div>
           <div id="result" hidden>
             <div id="sourceRow" hidden><label for="dataset">Rows from</label><select id="dataset"></select></div>
+            <pre id="jsonPreview" tabindex="0" aria-label="JSON preview" hidden></pre>
             <div class="table-wrap" tabindex="0" role="region" aria-label="Spreadsheet preview">
               <table aria-label="Data to export"><thead></thead><tbody></tbody></table>
             </div>
@@ -155,9 +189,11 @@
     <form id="optionsForm">
       <div class="panel-head"><h2 id="optionsTitle">Export options</h2><button class="dismiss" type="button" aria-label="Cancel"><svg><use href="#close"/></svg></button></div>
       <label for="outName">File name</label>
-      <div class="field"><input id="outName" required maxlength="130" placeholder="data"><span>.xlsx</span></div>
-      <label for="sheetName">Sheet name</label>
-      <input id="sheetName" maxlength="31" required value="Data">
+      <div class="field"><input id="outName" required maxlength="130" placeholder="data"><span id="extension">.xlsx</span></div>
+      <div id="sheetOptions">
+        <label for="sheetName">Sheet name</label>
+        <input id="sheetName" maxlength="31" required value="Data">
+      </div>
       <div id="jsonOptions">
         <label for="separator">Nested column names</label>
         <select id="separator"><option value=".">Dot · customer.name</option><option value="_">Underscore · customer_name</option><option value=" / ">Slash · customer / name</option></select>
@@ -171,9 +207,9 @@
   <dialog id="guide" aria-labelledby="guideTitle">
     <div class="panel-head"><h2 id="guideTitle">How it works</h2><button class="dismiss" aria-label="Close"><svg><use href="#close"/></svg></button></div>
     <ol>
-      <li><strong>Choose a source</strong><p>Drop a .json file or paste JSON to convert it locally. For GitHub issues, enter a public repository like <code>pandas-dev/pandas</code>, choose a state and click “Load issues”. Only the GitHub option needs internet access.</p></li>
-      <li><strong>Check the table</strong><p>Nested fields become columns like <code>customer.name</code>. Use “Rows from” to select a list inside an object. Options lets you expand lists inside each row.</p></li>
-      <li><strong>Download Excel</strong><p>Save the selected table as an .xlsx file with filters and a frozen header. Even when the preview is shortened, all rows and columns in the selected table are exported.</p></li>
+      <li><strong>JSON to Excel</strong><p>Paste JSON or drop one or more files. Nested keys become columns like <code>customer.name</code>. A batch includes a source filename per row. Import files with several lists individually to choose one.</p></li>
+      <li><strong>Excel or CSV to JSON</strong><p>Choose an .xlsx sheet or paste CSV. The first row supplies the keys. CSV values stay as text to preserve leading zeros. Copy or download all records, even if the preview is shorter.</p></li>
+      <li><strong>GitHub to Excel</strong><p>Pick Issues or Pull requests, enter a public repository like <code>pandas-dev/pandas</code> and load the results. Only GitHub exports need internet access.</p></li>
     </ol>
     <button class="dismiss primary">Got it</button>
   </dialog>

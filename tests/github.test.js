@@ -11,15 +11,40 @@ const issue = number => ({
   html_url: `https://github.com/${repo}/issues/${number}`
 });
 
-test('parses repository names, clone URLs and filtered issue lists', () => {
+test('parses repository names, clone URLs and filtered issue and PR lists', () => {
   for (const input of [` ${repo} `, `https://github.com/${repo}.git`,
-    `github.com/${repo}/`, `https://github.com/${repo}/issues?q=is%3Aopen`]) {
+    `github.com/${repo}/`, `https://github.com/${repo}/issues?q=is%3Aopen`,
+    `https://github.com/${repo}/pulls?q=is%3Aclosed`]) {
     assert.equal(repository(input), repo);
   }
-  for (const input of ['', 'owner', 'owner/..', 'org/repo/issues/5', 'owner/repo/pulls',
+  for (const input of ['', 'owner', 'owner/..', 'org/repo/issues/5', 'owner/repo/pull/5',
     'https://github.com.evil.example/org/repo', 'https://gitlab.com/org/repo']) {
     assert.throws(() => repository(input), /repository/i);
   }
+});
+
+test('exports open, closed and merged pull requests with branches and draft status', async () => {
+  const pull = {
+    number: 6, title: 'Fix dates', user: {login: 'sam'}, state: 'open', draft: true,
+    head: {ref: 'fix/dates'}, base: {ref: 'main'}, html_url: `https://github.com/${repo}/pull/6`
+  };
+  const date = '2026-02-10T10:25:00Z';
+  const request = async href => {
+    const url = new URL(href);
+    assert.equal(url.origin + url.pathname, `https://api.github.com/repos/${repo}/pulls`);
+    assert.equal(url.searchParams.get('state'), 'all');
+    return Response.json([pull, {number: 5, state: 'closed', merged_at: null},
+      {number: 4, state: 'closed', merged_at: date, draft: false}]);
+  };
+  const {rows} = await load(repo, {kind: 'pulls', state: 'all', request});
+  assert.deepEqual(rows.map(row => [row.PR, row.State]), [[6, 'open'], [5, 'closed'], [4, 'merged']]);
+  assert.equal(rows[0].URL, pull.html_url);
+  assert.equal(rows[0].Head, 'fix/dates');
+  assert.equal(rows[0].Base, 'main');
+  assert.equal(rows[0].Draft, true);
+  assert.equal(rows[2].Merged, date);
+  assert.equal(rows[2].Draft, false);
+  assert.ok(!('Issue' in rows[0]) && !('Comments' in rows[0]));
 });
 
 test('counts distinct issues across pages, skipping pull requests and stopping at the limit', async () => {
@@ -83,6 +108,8 @@ test('distinguishes missing repositories, disabled issues, rate limits and serve
     const request = async () => new Response(null, {status, headers});
     await assert.rejects(load(repo, {request}), message);
   }
+  const request = async () => new Response(null, {status: 503});
+  await assert.rejects(load(repo, {kind: 'pulls', request}), /pull requests \(503\)/);
 });
 
 test('stops before exhausting the quota on a repository that needs too many pages', async () => {

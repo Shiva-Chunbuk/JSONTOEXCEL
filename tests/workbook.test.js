@@ -38,12 +38,12 @@ function unpack(bytes, expectedParts = 6) {
 const sheet = 'xl/worksheets/sheet1.xml';
 const sheetRels = 'xl/worksheets/_rels/sheet1.xml.rels';
 
-test('links only exact GitHub issue URLs in the URL column when enabled', async () => {
+test('links only exact GitHub issue and PR URLs in the URL column when enabled', async () => {
   const first = 'https://github.com/Example-org/my.repo_2-a/issues/123';
-  const last = 'https://github.com/owner/repo/issues/8';
+  const last = 'https://github.com/owner/repo/pull/8';
   const parts = unpack(await create({
     columns: ['Title', 'URL'], issueLinks: true,
-    rows: [[last, first], ['No link', null], ['Issue', last]]
+    rows: [[last, first], ['No link', null], ['PR', last]]
   }), 7);
   const xml = parts[sheet];
   assert.match(xml, /xmlns:r="http:\/\/schemas.openxmlformats.org\/officeDocument\/2006\/relationships"/);
@@ -63,7 +63,7 @@ test('keeps links opt-in and ignores lookalikes, extra URL components and formul
   const url = 'https://github.com/owner/repo/issues/123';
   const invalid = [
     url.replace('https:', 'http:'), url.replace('github.com', 'github.com.example'),
-    url.replace('issues', 'pull'), url.replace('repo', '..'), url.replace('123', '0'),
+    url.replace('issues', 'pulls'), url.replace('repo', '..'), url.replace('123', '0'),
     url + '/', url + '?a=1', url + '#comment', url + '\n', ' ' + url, `=HYPERLINK("${url}")`
   ];
   for (const input of [
