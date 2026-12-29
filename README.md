@@ -1,18 +1,22 @@
 # JSON to Excel converter
 
-**[Open the converter](https://shiva-chunbuk.github.io/JSONTOEXCEL/)** and click **Try sample** to preview a workbook.
+[Convert JSON](https://shiva-chunbuk.github.io/JSONTOEXCEL/) · [Export GitHub issues](https://shiva-chunbuk.github.io/JSONTOEXCEL/#github)
 
 Drop a JSON file, paste an API response or import public GitHub issues. Preview
 the table and download a formatted Excel workbook. Conversion runs in your
 browser. No sign-in or API key is required.
 
-![A nested customer object becomes customer.name and customer.city columns in the Excel preview](docs/preview.png)
+Click **Try sample** to see how nested fields become spreadsheet columns.
+
+![Eight JSON records with customer names and cities in the Excel preview](docs/preview.png)
 
 ## Export GitHub issues
 
-1. Select **GitHub issues**. Enter a public repository such as `pandas-dev/pandas` or paste its GitHub URL. **Try pandas** loads 25 open issues.
+1. Open [GitHub issues](https://shiva-chunbuk.github.io/JSONTOEXCEL/#github) and enter a public repository name or URL. **Try pandas** loads 25 open issues from `pandas-dev/pandas`.
 2. Choose **Open**, **Closed** or **All states** and how many issues to load. **Load issues** fetches the newest ones first and skips pull requests.
 3. Click an issue number to check it on GitHub. **Download Excel** saves every loaded issue, even when the preview shows only the first 100.
+
+![GitHub issues in dark mode with 25 open pandas issues ready to download as an Excel workbook](docs/github-issues.png)
 
 Each row includes the number, title, state, author, assignees, labels, milestone,
 comment count, creation, update and closing times (UTC), a clickable URL and
