@@ -2,11 +2,27 @@
 
 **[Open the converter](https://shiva-chunbuk.github.io/JSONTOEXCEL/)** and click **Try sample** to preview a workbook.
 
-Drop a JSON file or paste an API response, preview the table and download a
-formatted Excel workbook. The conversion runs locally in your browser. There
-is no sign-in, upload server, analytics or conversion quota.
+Drop a JSON file, paste an API response or import public GitHub issues. Preview
+the table and download a formatted Excel workbook. Conversion runs in your
+browser. No sign-in or API key is required.
 
 ![A nested customer object becomes customer.name and customer.city columns in the Excel preview](docs/preview.png)
+
+## Export GitHub issues
+
+1. Select **GitHub issues**. Enter a public repository such as `pandas-dev/pandas` or paste its GitHub URL. **Try pandas** loads 25 open issues.
+2. Choose **Open**, **Closed** or **All states** and how many issues to load. **Load issues** fetches the newest ones first and skips pull requests.
+3. Click an issue number to check it on GitHub. **Download Excel** saves every loaded issue, even when the preview shows only the first 100.
+
+Each row includes the number, title, state, author, assignees, labels, milestone,
+comment count, creation, update and closing times (UTC), a clickable URL and
+the description. Long descriptions continue in additional columns.
+
+This tab requests public data directly from GitHub. The [GitHub API limit](https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api#primary-rate-limit-for-unauthenticated-users)
+is 60 unauthenticated requests per hour per IP address. Each page can include
+up to 100 issues and pull requests combined. If a large export exceeds the
+remaining allowance, select a smaller number or wait for the limit to reset.
+File uploads and pasted JSON work offline and never go to GitHub.
 
 ## Try it offline
 

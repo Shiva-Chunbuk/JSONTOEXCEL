@@ -8,11 +8,11 @@ const vm = require('node:vm');
 const {create} = require('../workbook.js');
 
 // Read the exported ZIP through its directory rather than depending on file order.
-function unpack(bytes) {
+function unpack(bytes, expectedParts = 6) {
   const zip = Buffer.from(bytes);
   const end = zip.length - 22;
   assert.equal(zip.readUInt32LE(end), 0x06054b50);
-  assert.equal(zip.readUInt16LE(end + 10), 6);
+  assert.equal(zip.readUInt16LE(end + 10), expectedParts);
   let i = zip.readUInt32LE(end + 16);
   assert.equal(i + zip.readUInt32LE(end + 12), end);
   const parts = {};
@@ -36,6 +36,46 @@ function unpack(bytes) {
 }
 
 const sheet = 'xl/worksheets/sheet1.xml';
+const sheetRels = 'xl/worksheets/_rels/sheet1.xml.rels';
+
+test('links only exact GitHub issue URLs in the URL column when enabled', async () => {
+  const first = 'https://github.com/Example-org/my.repo_2-a/issues/123';
+  const last = 'https://github.com/owner/repo/issues/8';
+  const parts = unpack(await create({
+    columns: ['Title', 'URL'], issueLinks: true,
+    rows: [[last, first], ['No link', null], ['Issue', last]]
+  }), 7);
+  const xml = parts[sheet];
+  assert.match(xml, /xmlns:r="http:\/\/schemas.openxmlformats.org\/officeDocument\/2006\/relationships"/);
+  assert.ok(xml.includes(`<c r="B2" t="inlineStr" s="2"><is><t xml:space="preserve">${first}</t>`));
+  assert.ok(xml.includes(`<c r="A2" t="inlineStr"><is><t xml:space="preserve">${last}</t>`));
+  assert.match(parts['xl/styles.xml'], /<font><u\/><sz val="11"\/><color rgb="FF0563C1"/);
+  assert.deepEqual(xml.match(/<hyperlink [^>]+>/g), [
+    '<hyperlink ref="B2" r:id="rId1"/>', '<hyperlink ref="B4" r:id="rId2"/>'
+  ]);
+  const type = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink';
+  assert.deepEqual(parts[sheetRels].match(/<Relationship [^>]+>/g), [first, last].map((url, i) =>
+    `<Relationship Id="rId${i + 1}" Type="${type}" Target="${url}" TargetMode="External"/>`));
+  assert.doesNotMatch(xml, /<f[ >]/);
+});
+
+test('keeps links opt-in and ignores lookalikes, extra URL components and formulas', async () => {
+  const url = 'https://github.com/owner/repo/issues/123';
+  const invalid = [
+    url.replace('https:', 'http:'), url.replace('github.com', 'github.com.example'),
+    url.replace('issues', 'pull'), url.replace('repo', '..'), url.replace('123', '0'),
+    url + '/', url + '?a=1', url + '#comment', url + '\n', ' ' + url, `=HYPERLINK("${url}")`
+  ];
+  for (const input of [
+    {columns: ['URL'], rows: [[url]]},
+    {columns: ['url'], rows: [[url]], issueLinks: true},
+    {columns: ['URL'], rows: invalid.map(value => [value]), issueLinks: true}
+  ]) {
+    const parts = unpack(await create(input));
+    assert.equal(parts[sheetRels], undefined);
+    assert.doesNotMatch(parts[sheet], /<hyperlink| s="2"|<f[ >]/);
+  }
+});
 
 test('exports typed cells, escaped XML, literal formulas and styled headers', async () => {
   const bytes = await create({

@@ -3,12 +3,13 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Convert JSON to Excel right in your browser. Flatten nested objects, preview your table and download an XLSX file. Free, private and offline-ready.">
+  <meta name="description" content="Convert JSON or public GitHub issues to Excel. Preview your table and download an XLSX file in your browser, without signing in.">
   <title>JSON to Excel Converter — Free, private XLSX downloads</title>
   <link rel="icon" href="assets/brand.svg" type="image/svg+xml">
   <link rel="stylesheet" href="style.css">
   <script src="table.js" defer></script>
   <script src="workbook.js" defer></script>
+  <script src="github.js" defer></script>
   <script src="app.js" defer></script>
 </head>
 <body>
@@ -38,7 +39,7 @@
       <div class="links">
         <button id="how"><svg><use href="#help"/></svg><span>How it works</span></button>
         <a href="https://github.com/Shiva-Chunbuk/JSONTOEXCEL" aria-label="GitHub repository" target="_blank" rel="noopener noreferrer">
-          <svg viewBox="0 0 24 24" class="github"><path stroke="none" fill="currentColor" d="M12 .8a11.5 11.5 0 0 0-3.63 22.41c.57.1.78-.25.78-.55v-2.12c-3.2.69-3.87-1.36-3.87-1.36-.52-1.33-1.28-1.68-1.28-1.68-1.04-.71.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.02 1.76 2.69 1.25 3.35.96.1-.74.4-1.25.73-1.54-2.55-.29-5.23-1.28-5.23-5.69 0-1.25.45-2.28 1.18-3.1-.12-.3-.51-1.46.11-3.05 0 0 .97-.31 3.16 1.19a11 11 0 0 1 5.75 0c2.19-1.5 3.16-1.19 3.16-1.19.62 1.59.23 2.75.11 3.05.74.82 1.19 1.85 1.19 3.1 0 4.42-2.69 5.39-5.25 5.68.42.36.78 1.06.78 2.14v3.13c0 .3.21.66.79.55A11.5 11.5 0 0 0 12 .8Z"/></svg><span>GitHub</span>
+          <svg viewBox="0 0 24 24" class="github"><path id="githubMark" stroke="none" fill="currentColor" d="M12 .8a11.5 11.5 0 0 0-3.63 22.41c.57.1.78-.25.78-.55v-2.12c-3.2.69-3.87-1.36-3.87-1.36-.52-1.33-1.28-1.68-1.28-1.68-1.04-.71.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.02 1.76 2.69 1.25 3.35.96.1-.74.4-1.25.73-1.54-2.55-.29-5.23-1.28-5.23-5.69 0-1.25.45-2.28 1.18-3.1-.12-.3-.51-1.46.11-3.05 0 0 .97-.31 3.16 1.19a11 11 0 0 1 5.75 0c2.19-1.5 3.16-1.19 3.16-1.19.62 1.59.23 2.75.11 3.05.74.82 1.19 1.85 1.19 3.1 0 4.42-2.69 5.39-5.25 5.68.42.36.78 1.06.78 2.14v3.13c0 .3.21.66.79.55A11.5 11.5 0 0 0 12 .8Z"/></svg><span>GitHub</span>
         </a>
         <button id="theme" aria-label="Switch to dark mode"><svg><use href="#moon"/></svg></button>
       </div>
@@ -47,21 +48,22 @@
   <main class="wrap">
     <section class="hero">
       <div>
-        <h1>Convert JSON to <span>Excel</span></h1>
-        <p>Turn nested JSON into a clean spreadsheet, right in your browser.</p>
+        <h1><span id="sourceTitle">Convert JSON</span> to <span>Excel</span></h1>
+        <p id="intro">Upload JSON, paste a response or import public GitHub issues.</p>
       </div>
       <img src="assets/convert.svg" alt="" width="408" height="180">
     </section>
     <div class="workspace">
       <section class="panel" id="inputPanel" aria-labelledby="inputTitle">
         <div class="panel-head">
-          <h2 id="inputTitle"><span class="badge"><svg><use href="#braces"/></svg></span>JSON input</h2>
-          <button class="link" id="sampleBtn"><svg><use href="#sample"/></svg>Try sample</button>
+          <h2 id="inputTitle"><span class="badge"><svg><use href="#braces"/></svg></span>Data source</h2>
+          <button class="link" id="sampleBtn"><svg><use href="#sample"/></svg><span>Try sample</span></button>
           <button class="link muted" id="clearBtn" hidden><svg><use href="#close"/></svg>Clear</button>
         </div>
         <div class="modes" role="group" aria-label="Input method">
           <button id="uploadTab" aria-pressed="true"><svg><use href="#upload"/></svg>Upload file</button>
           <button id="pasteTab" aria-pressed="false"><svg><use href="#code"/></svg>Paste JSON</button>
+          <button id="githubTab" aria-pressed="false"><svg viewBox="0 0 24 24"><use href="#githubMark"/></svg>GitHub issues</button>
         </div>
         <div class="entry">
           <input type="file" id="fileInput" accept=".json,application/json" hidden>
@@ -86,6 +88,33 @@
             <textarea aria-label="JSON text" id="json" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Paste your JSON here…"></textarea>
             <div class="editor-tools"><span id="charCount"></span><button id="format" class="link">Format JSON</button></div>
           </div>
+          <form id="githubForm" hidden>
+            <label for="repo">Public repository</label>
+            <div class="repo-field">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#githubMark"/></svg>
+              <input id="repo" placeholder="owner/repo or GitHub URL" autocapitalize="none" spellcheck="false" autocomplete="off" required>
+            </div>
+            <div class="filters">
+              <label>Issue state
+                <select id="issueState">
+                  <option value="open">Open</option>
+                  <option value="closed">Closed</option>
+                  <option value="all">All states</option>
+                </select>
+              </label>
+              <label>Issues to load
+                <select id="issueLimit">
+                  <option value="25">Latest 25</option>
+                  <option value="50" selected>Latest 50</option>
+                  <option value="100">Latest 100</option>
+                  <option value="500">Latest 500</option>
+                  <option value="Infinity">All matching</option>
+                </select>
+              </label>
+            </div>
+            <p id="githubNote" role="status">Pull requests are excluded. GitHub allows 60 requests per hour.</p>
+            <button id="loadIssues" type="submit" class="primary"><span>Load issues</span><svg><use href="#arrow"/></svg></button>
+          </form>
         </div>
         <p id="problem" role="alert" hidden></p>
         <button id="jump" class="link" hidden>See preview <svg><use href="#arrow"/></svg></button>
@@ -129,10 +158,12 @@
       <div class="field"><input id="outName" required maxlength="130" placeholder="data"><span>.xlsx</span></div>
       <label for="sheetName">Sheet name</label>
       <input id="sheetName" maxlength="31" required value="Data">
-      <label for="separator">Nested column names</label>
-      <select id="separator"><option value=".">Dot · customer.name</option><option value="_">Underscore · customer_name</option><option value=" / ">Slash · customer / name</option></select>
-      <label for="arrays">Lists inside a row</label>
-      <select id="arrays"><option value="json">Keep as JSON in one cell</option><option value="columns">Expand into numbered columns</option></select>
+      <div id="jsonOptions">
+        <label for="separator">Nested column names</label>
+        <select id="separator"><option value=".">Dot · customer.name</option><option value="_">Underscore · customer_name</option><option value=" / ">Slash · customer / name</option></select>
+        <label for="arrays">Lists inside a row</label>
+        <select id="arrays"><option value="json">Keep as JSON in one cell</option><option value="columns">Expand into numbered columns</option></select>
+      </div>
       <p id="nameError" role="alert" hidden></p>
       <button type="submit" class="primary">Apply options</button>
     </form>
@@ -140,7 +171,7 @@
   <dialog id="guide" aria-labelledby="guideTitle">
     <div class="panel-head"><h2 id="guideTitle">How it works</h2><button class="dismiss" aria-label="Close"><svg><use href="#close"/></svg></button></div>
     <ol>
-      <li><strong>Add your JSON</strong><p>Drop a .json file, paste an object or array, or pick “Try sample”. Your data stays in this tab.</p></li>
+      <li><strong>Choose a source</strong><p>Drop a .json file or paste JSON to convert it locally. For GitHub issues, enter a public repository like <code>pandas-dev/pandas</code>, choose a state and click “Load issues”. Only the GitHub option needs internet access.</p></li>
       <li><strong>Check the table</strong><p>Nested fields become columns like <code>customer.name</code>. Use “Rows from” to select a list inside an object. Options lets you expand lists inside each row.</p></li>
       <li><strong>Download Excel</strong><p>Save the selected table as an .xlsx file with filters and a frozen header. Even when the preview is shortened, all rows and columns in the selected table are exported.</p></li>
     </ol>

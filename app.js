@@ -13,12 +13,19 @@
     {id: 108, customer: {name: 'Noah', city: 'Sydney'}, total: 750}
   ];
   const defaults = {separator: '.', arrays: 'json', sheetName: 'Data', outName: ''};
-  let options = {...defaults};
+  const jsonOptions = {...defaults};
+  const issueOptions = {...defaults, sheetName: 'Issues'};
+  let options = jsonOptions;
+  let github = false, controller, issueRepo = '';
   let sources = [], selected = 0, documentValue, table, file;
   let pending, toastTimer, version = 0, busy = false;
   const editor = $('json');
   const drop = $('drop');
   const picker = $('fileInput');
+  const repo = $('repo');
+  const githubForm = $('githubForm');
+  const intro = $('intro').textContent;
+  const githubNote = $('githubNote').textContent;
 
   function notice(text) {
     clearTimeout(toastTimer);
@@ -27,12 +34,26 @@
     toastTimer = setTimeout(() => { $('toast').hidden = true; }, 3000);
   }
 
-  function mode(paste) {
-    $('uploadTab').setAttribute('aria-pressed', !paste);
-    $('pasteTab').setAttribute('aria-pressed', paste);
-    $('editor').hidden = !paste;
-    drop.hidden = paste;
-    if (paste) editor.focus();
+  function mode(name) {
+    for (const choice of ['upload', 'paste', 'github']) {
+      $(choice + 'Tab').setAttribute('aria-pressed', choice === name);
+    }
+    $('editor').hidden = name !== 'paste';
+    drop.hidden = name !== 'upload';
+    const useGitHub = name === 'github';
+    if (github !== useGitHub) {
+      github = useGitHub;
+      githubForm.hidden = !github;
+      options = github ? issueOptions : jsonOptions;
+      $('jsonOptions').hidden = github;
+      $('sourceTitle').textContent = github ? 'GitHub issues' : 'Convert JSON';
+      $('intro').textContent = github ? 'Export public issues with labels, assignees and links back to GitHub.' : intro;
+      $('sampleBtn').querySelector('span').textContent = github ? 'Try pandas' : 'Try sample';
+      resetPreview();
+      if (!github) parseInput();
+    }
+    if (name === 'paste') editor.focus();
+    if (github) repo.focus();
   }
 
   function message(id, text = '') {
@@ -55,11 +76,11 @@
     $('fileName').textContent = file?.name || 'Pasted JSON';
     $('fileSize').textContent = file ? (file.size < 1024 ? file.size + ' bytes' : (file.size / 1024).toLocaleString(undefined, {maximumFractionDigits: 1}) + ' KB') : $('charCount').textContent;
     $('browse').querySelector('span').textContent = hasInput ? 'Replace file' : 'Browse files';
-    $('clearBtn').hidden = !hasInput;
+    $('clearBtn').hidden = github ? !repo.value : !hasInput;
     $('sampleBtn').hidden = !$('clearBtn').hidden;
   }
 
-  function blank(title = 'Your table will appear here', body = 'Add JSON to see a live preview.') {
+  function blank(title = 'Your table will appear here', body = github ? 'Load issues to preview your spreadsheet.' : 'Add JSON to see a live preview.') {
     table = null;
     $('result').hidden = true;
     $('empty').hidden = false;
@@ -83,18 +104,35 @@
       el.textContent = content.length > 180 ? content.slice(0, 180) + '…' : content;
       if (content.length > 10) el.title = content.slice(0, 2048);
       tr.append(el);
+      return el;
     }
     const titles = columns.slice(0, maxColumns);
     const header = head.insertRow();
-    cell(header, '#', true);
+    if (!github) cell(header, '#', true);
     titles.forEach(key => cell(header, key, true));
     rows.slice(0, maxRows).forEach((record, index) => {
       const tr = body.insertRow();
-      cell(tr, index + 1, true);
-      titles.forEach((_, i) => cell(tr, record[i], false));
+      if (!github) cell(tr, index + 1, true);
+      titles.forEach((key, i) => {
+        const el = cell(tr, record[i], github && i === 0);
+        if (github && key === 'Issue') {
+          const link = document.createElement('a');
+          link.href = 'https://github.com/' + issueRepo + '/issues/' + record[i];
+          link.target = '_blank';
+          link.rel = 'noopener noreferrer';
+          link.textContent = '#' + record[i];
+          el.replaceChildren(link);
+        }
+        if (github && key === 'State') {
+          const badge = document.createElement('span');
+          badge.className = 'state ' + record[i];
+          badge.textContent = record[i];
+          el.replaceChildren(badge);
+        }
+      });
     });
     const count = (n, unit) => n.toLocaleString() + ' ' + unit + (n === 1 ? '' : 's');
-    $('dimensions').textContent = count(rows.length, 'row') + ' · ' + count(columns.length, 'column');
+    $('dimensions').textContent = count(rows.length, github ? 'issue' : 'row') + ' · ' + count(columns.length, 'column');
     $('slice').textContent = rows.length > maxRows || columns.length > maxColumns
       ? 'Showing ' + Math.min(maxRows, rows.length) + ' × ' + titles.length : '';
     $('empty').hidden = true;
@@ -150,6 +188,11 @@
 
   function resetPreview() {
     clearTimeout(pending);
+    controller?.abort();
+    controller = null;
+    issueRepo = '';
+    $('githubNote').textContent = githubNote;
+    issueButton();
     version++;
     sources = [];
     documentValue = undefined;
@@ -168,20 +211,84 @@
     parseInput();
   }
 
+  function issueButton() {
+    $('loadIssues').querySelector('span').textContent = controller ? 'Cancel' : issueRepo ? 'Refresh issues' : 'Load issues';
+    $('loadIssues').querySelector('use').setAttribute('href', controller ? '#close' : '#arrow');
+  }
+
+  githubForm.oninput = resetPreview;
+  githubForm.onsubmit = async event => {
+    event.preventDefault();
+    const cancel = Boolean(controller);
+    resetPreview();
+    if (cancel) return;
+    controller = new AbortController();
+    const {signal} = controller;
+    issueButton();
+    const state = $('issueState').value;
+    try {
+      const data = await GitHubIssues.load(repo.value, {
+        state, limit: Number($('issueLimit').value), signal,
+        onProgress(page, count) {
+          $('githubNote').textContent = 'Loading page ' + page + ' from GitHub…';
+          blank('Loading issues…', count.toLocaleString() + ' found so far');
+        }
+      });
+      if (signal.aborted) return;
+      if (data.remaining !== null) {
+        $('githubNote').textContent = 'Pull requests excluded · ' + data.remaining + ' GitHub requests left this hour';
+      }
+      if (!data.rows.length) {
+        blank('No matching issues', 'Try another state or repository.');
+        return;
+      }
+      issueRepo = data.repo;
+      sources = [{data: data.rows}];
+      selected = 0;
+      $('sourceRow').hidden = true;
+      refresh();
+    } catch (error) {
+      if (signal.aborted) return;
+      blank('Could not load issues', 'No data was exported.');
+      message('problem', error instanceof TypeError ? 'Could not reach GitHub. Check your connection and try again.' : error.message);
+    } finally {
+      if (!signal.aborted) {
+        controller = null;
+        if (!issueRepo) $('githubNote').textContent = githubNote;
+        issueButton();
+      }
+    }
+  };
+
   $('sampleBtn').onclick = () => {
+    if (github) {
+      repo.value = 'pandas-dev/pandas';
+      $('issueState').value = 'open';
+      $('issueLimit').value = '25';
+      githubForm.requestSubmit();
+      return;
+    }
     changeText(JSON.stringify(sample, null, 2));
-    mode(true);
+    mode('paste');
     editor.setSelectionRange(0, 0);
     editor.scrollTop = 0;
   };
   $('clearBtn').onclick = () => {
-    options = {...defaults};
+    Object.assign(options, defaults);
+    if (github) {
+      options.sheetName = 'Issues';
+      githubForm.reset();
+      resetPreview();
+      repo.focus();
+      return;
+    }
     changeText('');
-    mode(false);
+    mode('upload');
     $('browse').focus();
   };
-  $('pasteTab').onclick = () => mode(true);
-  $('uploadTab').onclick = () => mode(false);
+  $('pasteTab').onclick = () => mode('paste');
+  $('uploadTab').onclick = () => mode('upload');
+  $('githubTab').onclick = () => mode('github');
   $('format').onclick = () => {
     if (!sources.length) return;
     editor.value = JSON.stringify(documentValue, null, 2);
@@ -208,7 +315,7 @@
     if (!/\.json$/i.test(incoming.name) && incoming.type !== 'application/json') {
       return notice('Choose a .json file, or paste the JSON text.');
     }
-    mode(false);
+    mode('upload');
     editor.value = '';
     file = incoming;
     resetPreview();
@@ -242,6 +349,7 @@
   });
 
   function defaultName() {
+    if (github) return issueRepo ? issueRepo.replace('/', '-') + '-' + $('issueState').value + '-issues' : 'github-issues';
     return file?.name.replace(/\.json$/i, '') || 'data';
   }
   $('settingsBtn').onclick = () => {
@@ -256,7 +364,7 @@
     const sheet = $('sheetName').value.trim();
     if (!name || /[\\/:*?"<>|\x00-\x1f]/.test(name)) return message('nameError', 'Enter a file name without special path characters.');
     if (!sheet || /[\\/?*:[\]\x00-\x1f]|^'|'$|^history$/i.test(sheet)) return message('nameError', 'Use a valid sheet name without / \\ ? * : [ ] or surrounding apostrophes.');
-    options = {outName: name === defaultName() ? '' : name, sheetName: sheet, arrays: $('arrays').value, separator: $('separator').value};
+    Object.assign(options, {outName: name === defaultName() ? '' : name, sheetName: sheet, arrays: $('arrays').value, separator: $('separator').value});
     $('options').close();
     if (sources.length) refresh();
     else notice('Options updated for your next export.');
@@ -279,7 +387,7 @@
     message('exportProblem');
     updateDownload();
     try {
-      const bytes = await XlsxWriter.create({...snapshot, sheetName: options.sheetName});
+      const bytes = await XlsxWriter.create({...snapshot, sheetName: options.sheetName, issueLinks: github});
       if (snapshot !== table) return; // Never export stale data after a change.
       const blob = new Blob([bytes], {type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
       const link = document.createElement('a');
@@ -298,4 +406,5 @@
     }
   };
   resetPreview();
+  if (location.hash === '#github') mode('github');
 })();

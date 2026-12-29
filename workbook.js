@@ -6,6 +6,7 @@
   const office = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
   const pkg = 'http://schemas.openxmlformats.org/package/2006';
   const mime = 'application/vnd.openxmlformats-officedocument.spreadsheetml';
+  const issueUrl = /^https:\/\/github\.com\/[a-zA-Z0-9]+(?:-[a-zA-Z0-9]+)*\/(?!\.{1,2}\/)[\w.-]+\/issues\/[1-9]\d*$/;
   const contentTypes = `<Types xmlns="${pkg}/content-types">
     <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
     <Default Extension="xml" ContentType="application/xml"/>
@@ -15,9 +16,10 @@
   </Types>`;
 
   const styles = `<styleSheet xmlns="${spreadsheet}">
-    <fonts count="2">
+    <fonts count="3">
       <font><sz val="11"/><name val="Calibri"/></font>
       <font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font>
+      <font><u/><sz val="11"/><color rgb="FF0563C1"/><name val="Calibri"/></font>
     </fonts>
     <fills count="3">
       <fill><patternFill patternType="none"/></fill>
@@ -26,11 +28,12 @@
     </fills>
     <borders count="1"><border/></borders>
     <cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
-    <cellXfs count="2">
+    <cellXfs count="3">
       <xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>
       <xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1" applyAlignment="1">
         <alignment vertical="center"/>
       </xf>
+      <xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1"/>
     </cellXfs>
     <cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>
   </styleSheet>`;
@@ -54,7 +57,7 @@
     return name;
   }
 
-  function cell(ref, value, header) {
+  function cell(ref, value, style) {
     if (value == null) return '';
     if (typeof value === 'boolean') return `<c r="${ref}" t="b"><v>${+value}</v></c>`;
     if (typeof value === 'number') {
@@ -72,10 +75,10 @@
     if ((value.match(/\n/g) || []).length > 253) throw new Error(`Cell ${ref} exceeds Excel’s 253 line feeds.`);
     if (/[\ud800-\udfff]/u.test(value)) throw new Error(`Cell ${ref} contains invalid Unicode.`);
     // Always emit strings as literal text, including values starting with =, +, - or @.
-    return `<c r="${ref}" t="inlineStr"${header ? ' s="1"' : ''}><is><t xml:space="preserve">${xmlText(value)}</t></is></c>`;
+    return `<c r="${ref}" t="inlineStr"${style ? ` s="${style}"` : ''}><is><t xml:space="preserve">${xmlText(value)}</t></is></c>`;
   }
 
-  function* worksheet(columns, rows) {
+  function* worksheet(columns, rows, links) {
     const letters = columns.map((_, index) => columnName(index + 1));
     const range = `A1:${letters[letters.length - 1]}${rows.length + 1}`;
     const sample = rows.slice(0, 100);
@@ -84,7 +87,7 @@
       for (const row of sample) width = Math.max(width, String(row?.[index] ?? '').length + 2);
       return `<col min="${index + 1}" max="${index + 1}" width="${Math.min(60, width)}" customWidth="1"/>`;
     });
-    yield `<worksheet xmlns="${spreadsheet}">
+    yield `<worksheet xmlns="${spreadsheet}" xmlns:r="${office}">
       <dimension ref="${range}"/>
       <sheetViews><sheetView workbookViewId="0">
         <pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/>
@@ -100,7 +103,8 @@
       }
       chunk += i === 0 ? '<row r="1" ht="24" customHeight="1">' : `<row r="${i + 1}">`;
       for (let j = 0; j < values.length; j++) {
-        chunk += cell(letters[j] + (i + 1), values[j], i === 0);
+        const ref = letters[j] + (i + 1);
+        chunk += cell(ref, values[j], i === 0 ? 1 : links.size && links.has(ref) ? 2 : 0);
         if (chunk.length >= 65536) {
           yield chunk;
           chunk = '';
@@ -108,7 +112,12 @@
       }
       chunk += '</row>';
     }
-    yield `${chunk}</sheetData><autoFilter ref="${range}"/></worksheet>`;
+    yield `${chunk}</sheetData><autoFilter ref="${range}"/>`;
+    if (links.size) {
+      const refs = Array.from(links.keys(), (ref, i) => `<hyperlink ref="${ref}" r:id="rId${i + 1}"/>`);
+      yield `<hyperlinks>${refs.join('')}</hyperlinks>`;
+    }
+    yield '</worksheet>';
   }
 
   const encoder = new TextEncoder();
@@ -143,7 +152,7 @@
     return {bytes, size, crc: ~crc, method: compressor ? 8 : 0};
   }
 
-  // The OOXML package is a ZIP of six files with fixed ASCII paths.
+  // The OOXML package is a ZIP with fixed ASCII paths.
   async function zip(files) {
     const chunks = [];
     const directory = [];
@@ -190,7 +199,7 @@
     return out;
   }
 
-  async function create({columns, rows, sheetName = 'Data'}) {
+  async function create({columns, rows, sheetName = 'Data', issueLinks = false}) {
     if (!Array.isArray(columns) || !columns.length || columns.length > 16384 ||
         !columns.every(name => typeof name === 'string')) {
       throw new Error('Provide between 1 and 16,384 column names.');
@@ -202,7 +211,16 @@
         /[\\/?*:[\]\x00-\x1f\ud800-\udfff\ufffe\uffff]|^'|'$|^history$/iu.test(sheetName)) {
       throw new Error('Choose a valid Excel sheet name of 1–31 characters.');
     }
-    return zip({
+    const links = new Map();
+    const urlColumn = issueLinks === true ? columns.indexOf('URL') : -1;
+    if (urlColumn !== -1) {
+      const letter = columnName(urlColumn + 1);
+      rows.forEach((row, i) => {
+        const value = row?.[urlColumn];
+        if (typeof value === 'string' && issueUrl.test(value)) links.set(letter + (i + 2), value);
+      });
+    }
+    const files = {
       '[Content_Types].xml': contentTypes,
       '_rels/.rels': `<Relationships xmlns="${pkg}/relationships">
         <Relationship Id="rId1" Type="${office}/officeDocument" Target="xl/workbook.xml"/>
@@ -215,8 +233,14 @@
         <Relationship Id="rId2" Type="${office}/styles" Target="styles.xml"/>
       </Relationships>`,
       'xl/styles.xml': styles,
-      'xl/worksheets/sheet1.xml': worksheet(columns, rows)
-    });
+      'xl/worksheets/sheet1.xml': worksheet(columns, rows, links)
+    };
+    if (links.size) {
+      const targets = Array.from(links.values(), (url, i) =>
+        `<Relationship Id="rId${i + 1}" Type="${office}/hyperlink" Target="${url}" TargetMode="External"/>`);
+      files['xl/worksheets/_rels/sheet1.xml.rels'] = `<Relationships xmlns="${pkg}/relationships">${targets.join('')}</Relationships>`;
+    }
+    return zip(files);
   }
 
   if (typeof module !== 'undefined' && module.exports) module.exports = {create};
