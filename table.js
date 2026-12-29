@@ -21,6 +21,19 @@
     return changed ? JSON.parse(safe) : parsed;
   }
 
+  function parseLine(text, number) {
+    try { return parse(text); }
+    catch { throw new Error('Invalid JSON on line ' + number + '. Each line must contain one complete value.'); }
+  }
+
+  function parseLines(text) {
+    const records = [];
+    for (const [i, line] of text.split(/\r?\n/).entries()) {
+      if (line.trim()) records.push(parseLine(line, i + 1));
+    }
+    return records;
+  }
+
   function sources(value) {
     const whole = {label: 'Whole document', data: value};
     if (!value || typeof value !== 'object' || Array.isArray(value)) return [whole];
@@ -32,7 +45,7 @@
         const next = path.concat(key);
         if (Array.isArray(item)) {
           const label = next.map(k => k.replace(/\\/g, '\\\\').replace(/\./g, '\\.')).join('.');
-          lists.push({label: (label || '(empty key)') + ' (' + item.length.toLocaleString() + ')', data: item});
+          lists.push({label: (label || '(empty key)') + ' (' + item.length.toLocaleString() + ')', path: next, data: item});
         } else find(item, next);
       }
     }
@@ -43,7 +56,7 @@
     return wrapper ? [...lists, whole] : [whole, ...lists];
   }
 
-  function convert(data, {separator = '.', arrays = 'json'} = {}) {
+  function convert(data, {separator = '.', arrays = 'json'} = {}, onRow) {
     const records = Array.isArray(data) ? data : [data];
     if (records.length === 0) throw new Error('This list is empty. Add at least one row.');
     if (records.length > 1048575) throw new Error('Excel accepts up to 1,048,575 data rows. Split the list first.');
@@ -66,15 +79,22 @@
       return columns.length - 1;
     }
 
-    function visit(row, value, path, title) {
+    // Align sibling lists by index so two lists never create a Cartesian product.
+    let index, count;
+    function visit(row, value, path, title, expand) {
       if (path.length > 100) throw new Error('This row is too deeply nested. Simplify it first.');
       if (value !== null && typeof value === 'object') {
         const list = Array.isArray(value);
+        if (list && expand) {
+          count = Math.max(count, value.length);
+          if (index < value.length) visit(row, value[index], path, title, false);
+          return;
+        }
         const keys = Object.keys(value);
         if (keys.length && (!list || arrays === 'columns')) {
           for (const key of keys) {
             const next = list ? (title || 'value') + '[' + key + ']' : (path.length ? title + separator : '') + key;
-            visit(row, value[key], path.concat(list ? Number(key) : key), next);
+            visit(row, value[key], path.concat(list ? Number(key) : key), next, expand);
           }
           return;
         }
@@ -84,18 +104,23 @@
       row[column(path, title)] = value;
     }
 
-    const rows = records.map(record => {
-      const row = [];
-      visit(row, record, [], '');
-      return row;
-    });
+    const rows = [];
+    for (const [i, record] of records.entries()) {
+      count = 1;
+      for (index = 0; index < count; index++) {
+        if (rows.length >= 1048575) throw new Error('Too many rows for Excel. Split the list first.');
+        const row = [];
+        visit(row, record, [], '', arrays === 'rows');
+        rows.push(row);
+        if (onRow) onRow(i);
+      }
+    }
     if (!columns.length) throw new Error('No fields found. Add a property to at least one row.');
     for (const row of rows) row.length = columns.length;
     return {columns, rows};
   }
 
-  function batchData(text) {
-    const data = parse(text);
+  function unwrap(data) {
     if (data && !Array.isArray(data) && typeof data === 'object') {
       const fields = Object.values(data);
       if (fields.length === 1 && Array.isArray(fields[0])) return fields[0];
@@ -113,16 +138,17 @@
         records.push(item);
       }
     }
-    const table = convert(records, options);
+    const expandedNames = [];
+    const table = convert(records, options, i => expandedNames.push(names[i]));
     if (table.columns.length >= 16384) throw new Error('No room for the source file column.');
     let title = 'Source file', suffix = 2;
     while (table.columns.includes(title)) title = 'Source file (' + suffix++ + ')';
     table.columns.unshift(title);
-    table.rows.forEach((row, i) => row.unshift(names[i]));
+    table.rows.forEach((row, i) => row.unshift(expandedNames[i]));
     return table;
   }
 
-  const api = {parse, sources, convert, batchData, combine};
+  const api = {parse, parseLine, parseLines, sources, convert, unwrap, batchData: text => unwrap(parse(text)), combine};
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else globalThis.JsonTable = api;
 })();

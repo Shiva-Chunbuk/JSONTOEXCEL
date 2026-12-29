@@ -34,7 +34,7 @@ nav{height:76px}
 .brand {font-size:22px;letter-spacing:-.9px;font-weight:760}
 .brand img{margin-right:10px;width:39px;height:39px}
 .brand span, h1 span{color:var(--blue)}
-#sourceTitle{color:inherit}
+#sourceTitle,#to{color:inherit}
 .links{gap:28px;color:var(--secondary);font-size:14px}
 .links .github{height:20px;width:20px;color:var(--ink)}
 .links button,.links a{min-height:38px}
@@ -202,3 +202,73 @@ li p{font-size:14px;color:var(--secondary);margin-top:3px}
 }
 @media(max-width:390px){.converters svg{display:none}.filters{gap:8px}.filters select{padding-inline:6px;font-size:14px}.modes button{font-size:12px}.panel .link{gap:4px;font-size:12px}.panel-head h2{font-size:15px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+
+.converters{grid-template-columns:repeat(4,1.25fr) repeat(2,1fr)}
+.table-wrap th,.table-wrap td{padding:8px 10px}
+input[type=checkbox]{width:16px;height:16px;margin:0 6px 0 0;vertical-align:middle;accent-color:var(--blue);cursor:pointer}
+.samples,#listTools,#listTools label,#tableTools,.inline,.map-row{display:flex;align-items:center}
+.samples{gap:16px;justify-content:center;flex-wrap:wrap}
+.samples button{font-size:13px;min-height:28px}
+#listTools,#tableTools{justify-content:space-between;margin-top:14px;gap:10px;flex-wrap:wrap}
+#listTools label{font-size:13px;color:var(--secondary);font-weight:560}
+#layout{width:auto;margin-left:8px;padding:7px 9px;font-size:13px}
+#tableTools{gap:6px}
+#tableTools .link{border:1px solid var(--line);background:var(--wash);color:var(--secondary);border-radius:9px;font-size:13px;flex:1;padding:0 8px;min-height:38px;white-space:nowrap}
+#tableTools .link:hover,#pair button:hover,.map-row button:hover{background:var(--highlight);color:var(--blue);border-color:var(--dash)}
+#tableTools:not([hidden]) + .download{margin-top:12px}
+#pair{width:100%;min-width:0;display:flex;flex-direction:column;gap:20px;justify-content:center}
+#pairFiles{display:grid;gap:20px}
+.pair-field{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:8px}
+.pair-field strong{grid-column:1/-1}
+.pair-field strong,#joinField{color:var(--secondary);font-size:14px;font-weight:600}
+.pair-field button{display:block;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;border-radius:9px;padding:10px 12px;background:var(--faint);color:var(--blue);border:1px dashed var(--dash);font-size:14px;font-weight:580}
+#joinMode{margin-top:8px;font-weight:450;color:var(--ink)}
+.hint{font-size:13px;color:var(--muted);line-height:1.55;margin:6px 0}
+.diff-Added{color:var(--mint);background:var(--mint-bg)}
+.diff-Removed,.mixed{color:var(--error)}
+.diff-Modified{color:var(--blue);background:var(--highlight)}
+.diff-Added,.diff-Removed,.diff-Modified{font-weight:600}
+dialog.wide{width:min(94%,610px)}
+.scroll{max-height:40vh;overflow:auto;border:1px solid var(--line);border-radius:10px;margin-top:10px}
+.inline{gap:12px}
+.caption{font-size:12px;color:var(--secondary);justify-content:space-between;margin-top:14px}
+.caption + .scroll{margin-top:2px}
+.inline button:disabled{color:var(--muted);opacity:.55}
+#mapping{padding:0 10px}
+.map-row{gap:5px;padding:7px 0}
+.map-row + .map-row{border-top:1px solid var(--line)}
+.map-row label{margin:0;overflow-wrap:anywhere}
+.map-row label,.map-row > input{min-width:0;flex:1;font-size:13px}
+.map-row button{flex:none;width:29px;height:32px;border-radius:6px;color:var(--blue)}
+.map-row input:disabled{opacity:.5}
+#pythonDialog pre{overflow:auto;font:13px/1.6 Consolas,monospace;background:var(--wash);padding:12px;border-radius:10px}
+#pythonCode{margin-bottom:0}
+@media(max-width:1100px){
+  .converters{grid-template-columns:repeat(3,1fr)}
+  #tableTools .link{font-size:12px;gap:4px;padding:0 5px}
+}
+@media(min-width:761px) and (max-height:820px){
+  nav{height:62px}
+  .hero{min-height:126px}
+  .hero img{max-height:125px}
+  .hero p{margin-top:7px}
+  .panel{padding:18px 22px}
+  .panel-head,.converters{margin-bottom:14px}
+  .entry,.preview{min-height:258px}
+  .modes{margin-bottom:12px}
+  #listTools,#tableTools{margin-top:11px}
+}
+@media(max-width:910px){
+  #tableTools svg{display:none}
+  #listTools{gap:6px}
+  #layout{max-width:140px}
+}
+@media(max-width:600px){
+  .converters{grid-template-columns:repeat(2,1fr)}
+  .samples{gap:4px 12px}
+  #tableTools .link{flex:auto}
+  dialog.wide{padding:16px}
+  .map-row{gap:2px}
+  .map-row button{width:25px}
+  .map-row > input{padding:8px}
+}

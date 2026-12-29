@@ -1,0 +1,18 @@
+{
+  "name": "json-to-excel-kit",
+  "version": "1.0.0",
+  "description": "Convert JSON, JSON Lines, GitHub issues and pull requests to Excel with Node.js.",
+  "license": "MIT",
+  "author": "Shiva-Chunbuk",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Shiva-Chunbuk/JSONTOEXCEL.git"
+  },
+  "homepage": "https://shiva-chunbuk.github.io/JSONTOEXCEL/",
+  "keywords": ["json-to-excel", "xlsx", "jsonl", "ndjson", "github-issues", "pull-requests", "cli"],
+  "engines": { "node": ">=22" },
+  "main": "index.js",
+  "bin": { "json-to-excel-kit": "cli.js" },
+  "files": ["index.js", "cli.js", "table.js", "workbook.js", "github.js", "docs/automation.md", "sample.json"],
+  "scripts": { "test": "node --test" }
+}

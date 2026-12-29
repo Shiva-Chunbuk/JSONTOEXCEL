@@ -5,7 +5,8 @@ const assert = require('node:assert/strict');
 const zlib = require('node:zlib');
 const fs = require('node:fs');
 const vm = require('node:vm');
-const {create} = require('../workbook.js');
+const {create, sheetNames} = require('../workbook.js');
+const readWorkbook = require('../vendor/read-excel-file.min.js');
 
 // Read the exported ZIP through its directory rather than depending on file order.
 function unpack(bytes, expectedParts = 6) {
@@ -37,6 +38,45 @@ function unpack(bytes, expectedParts = 6) {
 
 const sheet = 'xl/worksheets/sheet1.xml';
 const sheetRels = 'xl/worksheets/_rels/sheet1.xml.rels';
+
+test('normalizes sheet names before resolving case and truncation collisions', () => {
+  const long = 'a'.repeat(30);
+  assert.deepEqual(sheetNames([
+    " 'A/B' ", 'a:b', 'A B (2)', 'History', '[]*?\\\0', null, 'A\nB',
+    long + '🌏', long + "'", long + '🌍', '🌍'
+  ]), [
+    'A B', 'a b (2)', 'A B (2) (2)', 'History (2)', 'Data', 'Data (2)', 'A B (3)',
+    long, long.slice(0, 27) + ' (2)', long.slice(0, 27) + ' (3)', '🌍'
+  ]);
+});
+
+test('round-trips separate worksheets and keeps headers and links local to each', async () => {
+  const issue = 'https://github.com/owner/repo/issues/123';
+  const pull = 'https://github.com/owner/repo/pull/8';
+  const sheets = [
+    {sheetName: 'Orders', columns: ['ID', 'Paid', 'URL'], rows: [[12, true, issue]]},
+    {sheetName: 'Q/A', columns: ['Title', 'URL'], rows: [['Review', issue]], issueLinks: true},
+    {sheetName: 'q:a', columns: ['URL'], rows: [[pull]], issueLinks: true}
+  ];
+  const bytes = await create({sheets});
+  assert.deepEqual(await readWorkbook(bytes), sheets.map(({columns, rows}, i) => ({
+    sheet: ['Orders', 'Q A', 'q a (2)'][i], data: [columns, ...rows]
+  })));
+  const parts = unpack(bytes, 10);
+  assert.equal(parts[sheetRels], undefined);
+  for (const id of [1, 2, 3]) {
+    const path = 'worksheets/sheet' + id + '.xml';
+    assert.ok(parts['[Content_Types].xml'].includes('PartName="/xl/' + path + '"'));
+    assert.ok(parts['xl/_rels/workbook.xml.rels'].includes('Target="' + path + '"'));
+    assert.match(parts['xl/' + path], /r="A1" t="inlineStr" s="1"/);
+  }
+  assert.match(parts['xl/worksheets/sheet2.xml'], /<hyperlink ref="B2" r:id="rId1"/);
+  assert.match(parts['xl/worksheets/sheet3.xml'], /<hyperlink ref="A2" r:id="rId1"/);
+  assert.ok(parts['xl/worksheets/_rels/sheet2.xml.rels'].includes(issue));
+  assert.ok(parts['xl/worksheets/_rels/sheet3.xml.rels'].includes(pull));
+  await assert.rejects(create({sheets: []}), /at least one sheet/);
+  await assert.rejects(create({sheets: [...sheets, {columns: [], rows: []}]}), /16,384/);
+});
 
 test('links only exact GitHub issue and PR URLs in the URL column when enabled', async () => {
   const first = 'https://github.com/Example-org/my.repo_2-a/issues/123';

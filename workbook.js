@@ -1,4 +1,4 @@
-// Single-sheet SpreadsheetML writer. Works in a browser or Node without a CDN.
+// SpreadsheetML writer. Works in a browser or Node without a CDN.
 (function () {
   'use strict';
 
@@ -7,11 +7,12 @@
   const pkg = 'http://schemas.openxmlformats.org/package/2006';
   const mime = 'application/vnd.openxmlformats-officedocument.spreadsheetml';
   const githubUrl = /^https:\/\/github\.com\/[a-zA-Z0-9]+(?:-[a-zA-Z0-9]+)*\/(?!\.{1,2}\/)[\w.-]+\/(?:issues|pull)\/[1-9]\d*$/;
-  const contentTypes = `<Types xmlns="${pkg}/content-types">
+  const invalidName = /[\\/?*:[\]\x00-\x1f\ud800-\udfff\ufffe\uffff]/gu;
+  const contentTypes = overrides => `<Types xmlns="${pkg}/content-types">
     <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
     <Default Extension="xml" ContentType="application/xml"/>
     <Override PartName="/xl/workbook.xml" ContentType="${mime}.sheet.main+xml"/>
-    <Override PartName="/xl/worksheets/sheet1.xml" ContentType="${mime}.worksheet+xml"/>
+    ${overrides}
     <Override PartName="/xl/styles.xml" ContentType="${mime}.styles+xml"/>
   </Types>`;
 
@@ -154,6 +155,8 @@
 
   // The OOXML package is a ZIP with fixed ASCII paths.
   async function zip(files) {
+    const count = Object.keys(files).length;
+    if (count > 65535) throw new Error('Too many sheets for one ZIP. Split the workbook first.');
     const chunks = [];
     const directory = [];
     let offset = 0;
@@ -186,8 +189,8 @@
     if (total > 0xffffffff) throw new Error('Workbook exceeds the 4 GB ZIP limit. Split the data first.');
     const end = new DataView(new ArrayBuffer(22));
     end.setUint32(0, 0x06054b50, true);
-    end.setUint16(8, Object.keys(files).length, true);
-    end.setUint16(10, Object.keys(files).length, true);
+    end.setUint16(8, count, true);
+    end.setUint16(10, count, true);
     end.setUint32(12, directorySize, true);
     end.setUint32(16, offset, true);
     const out = new Uint8Array(total);
@@ -199,17 +202,32 @@
     return out;
   }
 
-  async function create({columns, rows, sheetName = 'Data', issueLinks = false}) {
+  function sheetNames(names) {
+    const used = new Set(['HISTORY']);
+    const next = new Map();
+    return names.map(value => {
+      const base = String(value ?? '').replace(invalidName, ' ').replace(/^[\s']+/, '').slice(0, 31) || 'Data';
+      const key = base.toUpperCase();
+      let name, number = next.get(key) || 1;
+      do {
+        const suffix = number === 1 ? '' : ` (${number})`;
+        // Truncation can leave a dangling surrogate or apostrophe at the end.
+        name = base.slice(0, 31 - suffix.length).replace(/[\ud800-\udbff\s']+$/, '') + suffix;
+        number++;
+      } while (used.has(name.toUpperCase()));
+      used.add(name.toUpperCase());
+      next.set(key, number);
+      return name;
+    });
+  }
+
+  function addSheet(files, id, {columns, rows, issueLinks}) {
     if (!Array.isArray(columns) || !columns.length || columns.length > 16384 ||
         !columns.every(name => typeof name === 'string')) {
       throw new Error('Provide between 1 and 16,384 column names.');
     }
     if (!Array.isArray(rows) || rows.length > 1048575) {
       throw new Error('Excel supports 1,048,575 data rows plus the header.');
-    }
-    if (typeof sheetName !== 'string' || !sheetName.trim() || sheetName.length > 31 ||
-        /[\\/?*:[\]\x00-\x1f\ud800-\udfff\ufffe\uffff]|^'|'$|^history$/iu.test(sheetName)) {
-      throw new Error('Choose a valid Excel sheet name of 1–31 characters.');
     }
     const links = new Map();
     const urlColumn = issueLinks === true ? columns.indexOf('URL') : -1;
@@ -220,29 +238,47 @@
         if (typeof value === 'string' && githubUrl.test(value)) links.set(letter + (i + 2), value);
       });
     }
-    const files = {
-      '[Content_Types].xml': contentTypes,
-      '_rels/.rels': `<Relationships xmlns="${pkg}/relationships">
-        <Relationship Id="rId1" Type="${office}/officeDocument" Target="xl/workbook.xml"/>
-      </Relationships>`,
-      'xl/workbook.xml': `<workbook xmlns="${spreadsheet}" xmlns:r="${office}">
-        <sheets><sheet name="${xmlText(sheetName)}" sheetId="1" r:id="rId1"/></sheets>
-      </workbook>`,
-      'xl/_rels/workbook.xml.rels': `<Relationships xmlns="${pkg}/relationships">
-        <Relationship Id="rId1" Type="${office}/worksheet" Target="worksheets/sheet1.xml"/>
-        <Relationship Id="rId2" Type="${office}/styles" Target="styles.xml"/>
-      </Relationships>`,
-      'xl/styles.xml': styles,
-      'xl/worksheets/sheet1.xml': worksheet(columns, rows, links)
-    };
+    files[`xl/worksheets/sheet${id}.xml`] = worksheet(columns, rows, links);
     if (links.size) {
       const targets = Array.from(links.values(), (url, i) =>
         `<Relationship Id="rId${i + 1}" Type="${office}/hyperlink" Target="${url}" TargetMode="External"/>`);
-      files['xl/worksheets/_rels/sheet1.xml.rels'] = `<Relationships xmlns="${pkg}/relationships">${targets.join('')}</Relationships>`;
+      files[`xl/worksheets/_rels/sheet${id}.xml.rels`] = `<Relationships xmlns="${pkg}/relationships">${targets.join('')}</Relationships>`;
     }
+  }
+
+  async function create(input) {
+    const {sheets = [input], sheetName = 'Data'} = input;
+    if (!Array.isArray(sheets) || !sheets.length || sheets.includes(undefined) || sheets.includes(null)) {
+      throw new Error('Provide at least one sheet. Each sheet needs columns and rows.');
+    }
+    if (input.sheets === undefined && (typeof sheetName !== 'string' || !sheetName.trim() ||
+        sheetName.length > 31 || sheetName.match(invalidName) || /^'|'$|^history$/iu.test(sheetName))) {
+      throw new Error('Choose a valid Excel sheet name of 1–31 characters.');
+    }
+    const names = input.sheets === undefined ? [sheetName] : sheetNames(sheets.map(sheet => sheet.sheetName));
+    const files = {'xl/styles.xml': styles};
+    const overrides = [], tabs = [], relationships = [];
+    sheets.forEach((sheet, i) => {
+      const id = i + 1;
+      addSheet(files, id, sheet);
+      overrides.push(`<Override PartName="/xl/worksheets/sheet${id}.xml" ContentType="${mime}.worksheet+xml"/>`);
+      tabs.push(`<sheet name="${xmlText(names[i])}" sheetId="${id}" r:id="rId${id}"/>`);
+      relationships.push(`<Relationship Id="rId${id}" Type="${office}/worksheet" Target="worksheets/sheet${id}.xml"/>`);
+    });
+    files['[Content_Types].xml'] = contentTypes(overrides.join(''));
+    files['_rels/.rels'] = `<Relationships xmlns="${pkg}/relationships">
+      <Relationship Id="rId1" Type="${office}/officeDocument" Target="xl/workbook.xml"/>
+    </Relationships>`;
+    files['xl/workbook.xml'] = `<workbook xmlns="${spreadsheet}" xmlns:r="${office}">
+      <sheets>${tabs.join('')}</sheets>
+    </workbook>`;
+    files['xl/_rels/workbook.xml.rels'] = `<Relationships xmlns="${pkg}/relationships">
+      ${relationships.join('')}
+      <Relationship Id="rId${sheets.length + 1}" Type="${office}/styles" Target="styles.xml"/>
+    </Relationships>`;
     return zip(files);
   }
 
-  if (typeof module !== 'undefined' && module.exports) module.exports = {create};
-  else globalThis.XlsxWriter = {create};
+  if (typeof module !== 'undefined' && module.exports) module.exports = {create, sheetNames};
+  else globalThis.XlsxWriter = {create, sheetNames};
 })();

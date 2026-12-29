@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>JSON to Excel Converter | Excel and CSV to JSON</title>
-  <meta name="description" content="Convert JSON files to one Excel workbook, turn XLSX or CSV into JSON, or export GitHub issues and pull requests to Excel. Free, in your browser, no sign-up.">
+  <meta name="description" content="Convert JSON and JSONL to Excel, compare files, join tables by ID and export GitHub issues. Clean rows and generate pandas scripts in your browser.">
   <link rel="canonical" href="https://shiva-chunbuk.github.io/JSONTOEXCEL/">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://shiva-chunbuk.github.io/JSONTOEXCEL/">
@@ -21,21 +21,30 @@
     "applicationCategory": "UtilitiesApplication",
     "operatingSystem": "Any",
     "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"},
-    "featureList": ["Batch JSON to Excel", "Excel to JSON", "CSV to JSON", "GitHub issues and pull requests to Excel"]
+    "featureList": ["JSON and JSON Lines to Excel", "Multi-sheet export", "Column templates", "Clean and profile data", "Compare and merge files", "Python script export", "Excel and CSV to JSON", "GitHub issues and pull requests to Excel"]
   }
   </script>
   <link rel="icon" href="assets/brand.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="style.css?v=3">
+  <link rel="stylesheet" href="style.css?v=4">
   <script src="vendor/papaparse.min.js" defer></script>
   <script src="vendor/read-excel-file.min.js" defer></script>
-  <script src="imports.js?v=3" defer></script>
-  <script src="table.js?v=3" defer></script>
-  <script src="workbook.js?v=3" defer></script>
-  <script src="github.js?v=3" defer></script>
-  <script src="app.js?v=3" defer></script>
+  <script src="imports.js?v=4" defer></script>
+  <script src="table.js?v=4" defer></script>
+  <script src="workbook.js?v=4" defer></script>
+  <script src="github.js?v=4" defer></script>
+  <script src="transform.js?v=4" defer></script>
+  <script src="files.js?v=4" defer></script>
+  <script src="pandas.js?v=4" defer></script>
+  <script src="edit.js?v=4" defer></script>
+  <script src="pairs.js?v=4" defer></script>
+  <script src="app.js?v=4" defer></script>
 </head>
 <body>
   <svg xmlns="http://www.w3.org/2000/svg" class="symbols" aria-hidden="true">
+    <symbol id="compare" viewBox="0 0 24 24"><path d="M3 7h17l-4-4m5 14H4l4 4M12 3v18" /></symbol>
+    <symbol id="merge" viewBox="0 0 24 24"><path d="M5 21v-3c0-5 7-4 7-10V3m7 18v-3c0-5-7-4-7-10M8 7l4-4 4 4"/></symbol>
+    <symbol id="columns" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16m6-16v16"/></symbol>
+    <symbol id="bars" viewBox="0 0 24 24"><path d="M4 20h16M6 16V9m6 7V4m6 12v-4"/></symbol>
     <symbol id="help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.25"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-2.9 2.4-2.9 4M12 17h.01"/></symbol>
     <symbol id="moon" viewBox="0 0 24 24"><path d="M20.6 14.4A9.1 9.1 0 0 1 9.6 3.3a9 9 0 1 0 11 11.1Z"/></symbol>
     <symbol id="sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></symbol>
@@ -72,16 +81,18 @@
   <main class="wrap">
     <section class="hero">
       <div>
-        <h1><span id="sourceTitle">Convert JSON</span> to <span id="targetTitle">Excel</span></h1>
-        <p id="intro">Paste JSON or combine multiple files into one Excel workbook.</p>
+        <h1><span id="sourceTitle">Convert JSON</span> <span id="to">to </span><span id="targetTitle">Excel</span></h1>
+        <p id="intro">Turn JSON or JSONL into rows, clean your data and export to Excel.</p>
       </div>
-      <img src="assets/convert.svg?v=3" alt="" width="408" height="180">
+      <img src="assets/convert.svg?v=4" alt="" width="408" height="180">
     </section>
     <div class="converters" role="group" aria-label="Conversion">
       <button data-tool="json" aria-pressed="true"><svg><use href="#braces"/></svg>JSON to Excel</button>
       <button data-tool="excel" aria-pressed="false"><svg><use href="#sheet"/></svg>Excel to JSON</button>
       <button data-tool="csv" aria-pressed="false"><svg><use href="#file"/></svg>CSV to JSON</button>
       <button data-tool="github" aria-pressed="false"><svg viewBox="0 0 24 24"><use href="#githubMark"/></svg>GitHub to Excel</button>
+      <button data-tool="compare" aria-pressed="false"><svg><use href="#compare"/></svg>Compare</button>
+      <button data-tool="merge" aria-pressed="false"><svg><use href="#merge"/></svg>Merge</button>
     </div>
     <div class="workspace">
       <section class="panel" id="inputPanel" aria-labelledby="inputTitle">
@@ -114,11 +125,25 @@
               <h3 id="fileName"></h3><p id="fileSize"></p>
             </div>
             <button id="browse" class="primary"><svg><use href="#folder"/></svg><span>Browse files</span></button>
-            <button id="batchSample" class="link">Try two sample files</button>
+            <div class="samples" id="samples">
+              <button id="nestedSample" class="link">Try nested data</button>
+              <button id="batchSample" class="link">Try two sample files</button>
+            </div>
           </div>
           <div class="editor" id="editor" hidden>
             <textarea aria-label="JSON text" id="json" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Paste your JSON here…"></textarea>
             <div class="editor-tools"><span id="charCount"></span><button id="format" class="link">Format JSON</button></div>
+          </div>
+          <div id="pair" hidden>
+            <div id="pairFiles"></div>
+            <label id="joinField">Join type
+              <select id="joinMode">
+                <option value="left">Left · Keep all left rows</option>
+                <option value="inner">Inner · Matching rows only</option>
+                <option value="full">Full · All rows from both files</option>
+              </select>
+            </label>
+            <p class="hint" id="pairHint"></p>
           </div>
           <form id="githubForm" hidden>
             <label for="repo">Public repository</label>
@@ -148,6 +173,10 @@
             <button id="loadIssues" type="submit" class="primary"><span>Load issues</span><svg><use href="#arrow"/></svg></button>
           </form>
         </div>
+        <div id="listTools" hidden>
+          <label>Lists <select id="layout" aria-label="List layout"></select></label>
+          <label id="multiLabel" hidden><input type="checkbox" id="multi"><span id="multiText"></span></label>
+        </div>
         <p id="problem" role="alert" hidden></p>
         <button id="jump" class="link" hidden>See preview <svg><use href="#arrow"/></svg></button>
       </section>
@@ -175,6 +204,11 @@
             <div class="summary" aria-live="polite"><span id="dimensions"></span><span id="slice"></span></div>
           </div>
         </div>
+        <div id="tableTools" hidden>
+          <button class="link" id="columnsBtn"><svg><use href="#columns"/></svg>Columns</button>
+          <button class="link" id="cleanBtn"><svg><use href="#bars"/></svg>Clean &amp; profile</button>
+          <button class="link" id="pythonBtn"><svg><use href="#code"/></svg>Python</button>
+        </div>
         <button id="downloadBtn" class="primary download" disabled><svg><use href="#download"/></svg><span>Download Excel</span></button>
         <p id="exportProblem" role="alert" hidden></p>
       </section>
@@ -198,16 +232,51 @@
         <label for="separator">Nested column names</label>
         <select id="separator"><option value=".">Dot · customer.name</option><option value="_">Underscore · customer_name</option><option value=" / ">Slash · customer / name</option></select>
         <label for="arrays">Lists inside a row</label>
-        <select id="arrays"><option value="json">Keep as JSON in one cell</option><option value="columns">Expand into numbered columns</option></select>
+        <select id="arrays"><option value="json">One cell</option><option value="columns">Numbered columns</option><option value="rows">Separate rows</option></select>
+        <p class="hint">Separate rows repeats the parent fields and pairs lists by position.</p>
       </div>
       <p id="nameError" role="alert" hidden></p>
       <button type="submit" class="primary">Apply options</button>
     </form>
   </dialog>
+  <dialog id="columnsDialog" class="wide" aria-labelledby="columnsTitle">
+    <form id="columnsForm">
+      <div class="panel-head"><h2 id="columnsTitle">Choose columns</h2><button class="dismiss" type="button" aria-label="Close"><svg><use href="#close"/></svg></button></div>
+      <div class="inline"><select id="templates" aria-label="Saved templates"></select><button class="link" type="button" id="deleteTemplate">Delete</button></div>
+      <div class="inline caption"><span>Source</span><span>Excel header</span><button class="link" type="button" id="resetMapping">Reset</button></div>
+      <div id="mapping" class="scroll"></div>
+      <label for="templateName">Save this layout on this device (optional)</label>
+      <input id="templateName" placeholder="Template name" maxlength="64" autocomplete="off">
+      <p role="alert" id="mappingError" hidden></p>
+      <button type="submit" class="primary">Apply columns</button>
+    </form>
+  </dialog>
+  <dialog id="cleanDialog" class="wide" aria-labelledby="cleanTitle">
+    <form id="cleanForm">
+      <div class="panel-head"><h2 id="cleanTitle">Clean &amp; profile</h2><button class="dismiss" type="button" aria-label="Close"><svg><use href="#close"/></svg></button></div>
+      <p class="hint" id="quality"></p>
+      <div class="scroll"><table><thead><tr><th>Column</th><th>Types</th><th>Missing</th><th>Unique</th></tr></thead><tbody id="profile"></tbody></table></div>
+      <label><input type="checkbox" id="trim"> Trim spaces from text</label>
+      <label><input type="checkbox" id="removeEmpty"> Remove empty rows</label>
+      <label><input type="checkbox" id="dedupe"> Remove duplicate rows</label>
+      <p role="alert" id="cleanError" hidden></p>
+      <button type="submit" class="primary">Apply cleaning</button>
+    </form>
+  </dialog>
+  <dialog id="pythonDialog" class="wide" aria-labelledby="pythonTitle">
+    <div class="panel-head"><h2 id="pythonTitle">Repeat with Python</h2><button class="dismiss" aria-label="Close"><svg><use href="#close"/></svg></button></div>
+    <p class="hint">Run this script on a JSON or JSONL file with the same structure. It includes your settings and column names. Your records stay out of the script.</p>
+    <pre>python -m pip install pandas openpyxl
+python convert.py input.json output.xlsx</pre>
+    <pre id="pythonCode" class="scroll" tabindex="0"></pre>
+    <button id="savePython" class="primary"><svg><use href="#download"/></svg>Download convert.py</button>
+  </dialog>
   <dialog id="guide" aria-labelledby="guideTitle">
     <div class="panel-head"><h2 id="guideTitle">How it works</h2><button class="dismiss" aria-label="Close"><svg><use href="#close"/></svg></button></div>
     <ol>
-      <li><strong>JSON to Excel</strong><p>Paste JSON or drop one or more files. Nested keys become columns like <code>customer.name</code>. A batch includes a source filename per row. Import files with several lists individually to choose one.</p></li>
+      <li><strong>JSON to Excel</strong><p>Drop JSON or JSONL files or paste text. Try nested data to expand lists into rows. Select all sheets to export each list on its own tab.</p></li>
+      <li><strong>Prepare a sheet</strong><p>Choose and rename columns, save a template or clean duplicate rows. Python downloads a script for repeating a single-file conversion.</p></li>
+      <li><strong>Compare or merge</strong><p>Choose two files and their matching columns. Compare needs a unique ID per row. Merge also works with repeated IDs.</p></li>
       <li><strong>Excel or CSV to JSON</strong><p>Choose an .xlsx sheet or paste CSV. The first row supplies the keys. CSV values stay as text to preserve leading zeros. Copy or download all records, even if the preview is shorter.</p></li>
       <li><strong>GitHub to Excel</strong><p>Pick Issues or Pull requests, enter a public repository like <code>pandas-dev/pandas</code> and load the results. Only GitHub exports need internet access.</p></li>
     </ol>

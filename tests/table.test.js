@@ -43,6 +43,23 @@ test('can keep nested lists as JSON or expand them into numbered columns', () =>
   assert.deepEqual(expanded.rows, [[1.5, 2]]);
 });
 
+test('row expansion repeats parents, aligns sibling arrays and keeps empty parents', () => {
+  const input = [
+    {id: 1, items: [{sku: 'A', tags: [1, 2]}, {sku: 'B'}], info: {qty: [2]}},
+    {id: 2, items: [], info: {qty: []}}
+  ];
+  const {columns, rows} = convert(input, {arrays: 'rows'});
+  assert.deepEqual(columns, ['id', 'items.sku', 'items.tags', 'info.qty']);
+  assert.deepEqual(rows.map(row => Array.from(row, v => v ?? null)),
+    [[1, 'A', '[1,2]', 2], [1, 'B', null, null], [2, null, null, null]]);
+});
+
+test('JSON Lines preserves long IDs and reports original line numbers', () => {
+  const {parseLines} = require('../table.js');
+  assert.deepEqual(parseLines('\uFEFF{"id":9007199254740993}\r\n\nfalse\n'), [{id:'9007199254740993'}, false]);
+  assert.throws(() => parseLines('{"id":1}\n\n{bad}'), /line 3/);
+});
+
 test('disambiguates literal and nested paths across differently ordered rows', () => {
   const {columns, rows} = convert([{'a.b':1, a:{b:2}}, {a:{b:4}, 'a.b':3}]);
   assert.equal(columns.length, 2);

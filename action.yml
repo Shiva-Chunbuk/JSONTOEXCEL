@@ -1,0 +1,31 @@
+name: GitHub Issues and Pull Requests to Excel
+description: Export public GitHub issues or pull requests to an XLSX workbook for the next workflow step.
+author: Shiva-Chunbuk
+branding:
+  icon: grid
+  color: blue
+inputs:
+  repository:
+    description: Public owner/repo on GitHub.com. Defaults to the current repository.
+    required: false
+    default: ${{ github.repository }}
+  kind:
+    description: Export issues or pulls.
+    required: false
+    default: issues
+  state:
+    description: Choose open, closed or all. Closed includes merged pull requests.
+    required: false
+    default: open
+  limit:
+    description: Maximum number of rows, from 1 to 500.
+    required: false
+    default: '50'
+outputs:
+  file:
+    description: Absolute path to the XLSX workbook on this runner.
+  count:
+    description: Number of data rows in the workbook.
+runs:
+  using: node24
+  main: action.js

@@ -1,19 +1,22 @@
 # JSON to Excel
 
-Convert JSON files to a single Excel workbook, turn spreadsheets into JSON or export issues and pull requests from a public GitHub repository. Files stay in your browser. No account or API key is required.
+Convert JSON and JSON Lines to Excel, compare two versions of a file or join tables by ID. Use the browser for a preview and the [CLI or GitHub Action](docs/automation.md) for repeat exports. Browser conversions run locally. No sign-up or API key is required.
 
 | Tool | What to try |
 | --- | --- |
 | [JSON to Excel](https://shiva-chunbuk.github.io/JSONTOEXCEL/) | Paste an API response or click **Try two sample files** to combine two months of orders. |
+| [Nested JSON](https://shiva-chunbuk.github.io/JSONTOEXCEL/#demo) | Expand four orders into six rows, clean duplicates and download two sheets. |
+| [Compare](https://shiva-chunbuk.github.io/JSONTOEXCEL/#compare-demo) | Find changes between a CSV and a JSON file using `id`. |
+| [Merge](https://shiva-chunbuk.github.io/JSONTOEXCEL/#merge-demo) | Join orders and customers using `customer_id` and `id`. |
 | [Excel to JSON](https://shiva-chunbuk.github.io/JSONTOEXCEL/#excel) | Drop an `.xlsx` workbook and select a worksheet. |
 | [CSV to JSON](https://shiva-chunbuk.github.io/JSONTOEXCEL/#csv) | Paste CSV or choose a file. Copy the JSON or save it to disk. |
 | [GitHub to Excel](https://shiva-chunbuk.github.io/JSONTOEXCEL/#github) | Choose [Issues](https://shiva-chunbuk.github.io/JSONTOEXCEL/#github) or [Pull requests](https://shiva-chunbuk.github.io/JSONTOEXCEL/#pulls) and click **Try pandas**. |
 
-![January and February orders combined in one spreadsheet with the source filename on every row](docs/preview.png)
+![Nested orders expanded to rows with a separate customers sheet](docs/nested.png)
 
 ## Combine JSON files
 
-Select multiple `.json` files at once. Each array item becomes a row. The converter matches columns by field name, leaves missing values blank and adds a **Source file** column. A file like `{"orders": [...]}` contributes the rows inside the list. An object with several lists or extra metadata stays together as one record. If any file has invalid JSON, the batch stops and identifies that file.
+Select one or more `.json`, `.jsonl` or `.ndjson` files. JSON Lines needs one complete JSON value per nonblank line. Each array item becomes a row. The converter matches columns by field name, leaves missing values blank and adds a **Source file** column. A file like `{"orders": [...]}` contributes the rows inside the list. An object with several lists or extra metadata stays together as one record. If any file has invalid JSON, the batch stops and identifies that file.
 
 ### Single file example
 
@@ -32,10 +35,37 @@ Select multiple `.json` files at once. Each array item becomes a row. The conver
 ### How JSON becomes rows
 
 - A top-level array gives one row per item. An object can be exported as a single row.
-- For a wrapper like [sample.json](sample.json), **Rows from** lets you choose the countries list or the whole document. Each export contains one selected table.
-- Nested objects become columns. Lists inside a row stay together as JSON by default. Choose **Expand into numbered columns** to get fields such as `items[0].price`.
+- For a wrapper like [sample.json](sample.json), **Rows from** lets you choose the countries list or the whole document. For files with several lists, check **All sheets** to export each nonempty list on its own worksheet. For a batch this creates a sheet per file.
+- Nested objects become columns. Lists inside a row stay together as JSON by default. Choose **Numbered columns** to get fields such as `items[0].price`.
+- Choose **Separate rows** for one row per list item. The parent fields repeat. Sibling lists align by position, with blanks when one runs out. Empty lists keep the parent row. Deeper lists inside an expanded item remain JSON.
 - Missing keys and JSON nulls leave cells blank. Strings beginning with `=` remain literal text. Numbers with more than 15 significant digits are handled as text to preserve IDs.
-- The Excel preview shows the first 100 rows and 50 columns. Downloads include the entire selected table. Large files depend on available device memory and Excel's sheet and cell limits.
+- The Excel preview shows the first 100 rows and 50 columns. Downloads include the entire selected table. JSON Lines is read in chunks. When served over HTTP, large file imports and workbook exports use a background worker in supported browsers. Data still needs to fit in memory. Each sheet supports up to 1,048,575 data rows plus a header, 16,384 columns and 32,767 characters per cell.
+
+## Choose columns and clean data
+
+Start with **Try nested data**. Under **Rows from**, switch between orders and customers to preview each sheet.
+
+1. In **Columns**, untick unwanted fields, change header names or move fields with the arrows. Enter a template name to reuse that layout. Only the mapping and template name are saved in browser storage.
+2. **Clean & profile** shows missing and distinct values, mixed types, duplicate rows and empty rows for the selected columns before cleaning. Trim spaces, drop empty rows or remove duplicates. The sample has six order rows and five after removing duplicates.
+3. **Download Excel** exports the selected table or all sheets. Each sheet keeps its own mapping and cleaning choices. Changing the list layout or key separator resets the column selection.
+
+## Repeat with Python
+
+For a single JSON or JSON Lines input, click **Python** to inspect and download `convert.py`. The script includes paths, column names and settings. Run it against a file with the same structure.
+
+```sh
+python -m pip install pandas openpyxl
+python convert.py orders.json orders.xlsx
+```
+
+## Compare and merge files
+
+Choose two JSON, JSONL, CSV or XLSX files. The first nonempty JSON list or worksheet with data is used. Pick the matching key in each file. Numeric `1` matches text `"1"`, while `"001"` stays distinct.
+
+- **Compare** requires nonempty, unique keys. Added, removed and modified records include before and after values. Unchanged rows are counted and left out of the download.
+- **Merge** accepts repeated keys. Left keeps all left rows, inner keeps only matches, and full also includes unmatched right rows. Empty keys never match. Repeated keys produce one row per matching pair.
+
+![Compare a CSV and JSON file by customer ID](docs/compare.png)
 
 ## Convert Excel or CSV to JSON
 
@@ -64,14 +94,28 @@ Only the GitHub tool contacts the [GitHub REST API](https://docs.github.com/en/r
 
 [Download the repository](https://github.com/Shiva-Chunbuk/JSONTOEXCEL/archive/refs/heads/main.zip), unzip it and open `index.html` in a modern browser. Keep the scripts, `assets` and `vendor` directories together. File conversions work offline.
 
-## Command line
+## Command line and GitHub Action
 
 Requires Node.js 22 or newer. No package installation is needed.
 
 ```sh
-node 234.js sample.json countries.xlsx
+node cli.js sample.json countries.xlsx
+node cli.js orders.json report.xlsx --arrays rows --sheets
 node --test
 ```
+
+Use the following step in a GitHub Actions job to export the latest open issues from a public repository.
+
+```yaml
+- uses: Shiva-Chunbuk/JSONTOEXCEL@v1.0.0
+  id: report
+  with:
+    repository: pandas-dev/pandas
+    kind: issues
+    limit: '10'
+```
+
+Use `kind: pulls` for pull requests. The next step can read the workbook path from `steps.report.outputs.file` and the row count from `steps.report.outputs.count`. See the [automation guide](docs/automation.md) for a full workflow, npm installation and the Node API.
 
 Running `node 234.js` without arguments reads `sample.json` and replaces `output.xlsx`, as in the original example. The CLI uses the first suggested table. Use the browser to select a different one.
 

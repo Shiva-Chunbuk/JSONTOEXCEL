@@ -1,7 +1,7 @@
 (function () {
   'use strict';
 
-  function repository(input) {
+  function repository(input = '') {
     const match = input.trim().match(/^(?:(?:https?:\/\/)?(?:www\.)?github\.com\/)?([\w-]+)\/([\w.-]+?)(?:\.git)?(?:\/(?:issues|pulls))?\/?(?:[?#].*)?$/i);
     if (!match || /^\.{1,2}$/.test(match[2])) {
       throw new Error('Enter owner/repository or a GitHub repository URL.');
@@ -87,7 +87,7 @@
     return {repo, rows: [...rows.values()], remaining};
   }
 
-  const api = {repository, load};
+  const api = {repository, load, columns: kind => Object.keys(exportRow({}, kind === 'pulls'))};
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else globalThis.GitHubIssues = api;
 })();
